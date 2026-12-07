@@ -28,8 +28,10 @@ venv/
 *.sqlite
 *.log
 
-# Fase 3 - FastAPI Auth
+# auth-service (Phase 3)
 .env
 *.db
 *.log
 .venv/
+__pycache__/
+.pytest_cache/

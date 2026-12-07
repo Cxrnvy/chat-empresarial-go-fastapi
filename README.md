@@ -8,8 +8,8 @@ Chat interno para una empresa de soluciones tecnológicas con dos sedes. Los emp
 
 | Componente | Carpeta | Tecnología | Estado |
 |---|---|---|---|
-| Cliente y servidor de chat | `app-go/` | Go (biblioteca estándar), TCP + JSON | Prototipo funcional (semana 10) |
-| Servicio de autenticación | `auth-service/` | Python, FastAPI | En desarrollo (Fundamentos de Seguridad) |
+| Cliente y servidor de chat | `app-go/` | Go (solo `net` y `net/http`), JSON | Entrega final: API HTTP, canal TCP en vivo, integración con FastAPI |
+| Servicio de autenticación | `auth-service/` | Python, FastAPI | Implementado (Fundamentos de Seguridad, Fase 3) |
 | Red de dos sedes | `network/` | OpenWrt, VLAN, OSPF; simulación en Packet Tracer | Prototipo en Packet Tracer (semana 9) |
 
 ## Problema que resuelve
@@ -18,7 +18,8 @@ Cuando una empresa no tiene un canal propio, las conversaciones de trabajo termi
 
 ## Requisitos de software y hardware
 
-- Go 1.21 o superior (probado con 1.22.2).
+- Go 1.22 o superior (probado con 1.24.7).
+- Python 3 para el servicio de autenticación.
 - Cualquier computador con Linux, macOS o Windows (probado en Linux).
 - Para la parte de red: Cisco Packet Tracer (simulación) y, desde la semana 10, Raspberry Pi con OpenWrt y switches Cisco.
 
@@ -27,10 +28,13 @@ Cuando una empresa no tiene un canal propio, las conversaciones de trabajo termi
 Las instrucciones completas están en [`app-go/README.md`](app-go/README.md). En resumen:
 
 ```bash
-cd app-go
-go run ./cmd/server                 # terminal 1
-go run ./cmd/client -user ariel     # terminal 2
-bash scripts/demo.sh                # demostración automática
+# terminal 1: servicio de autenticación (ver auth-service/README.md)
+# terminal 2: servidor de chat
+cd app-go && go run ./cmd/server
+# terminal 3: cliente
+cd app-go && go run ./cmd/client -user ariel
+# demostración automática con FastAPI real
+bash app-go/scripts/demo_final.sh
 ```
 
 ## Estructura del repositorio
@@ -42,11 +46,11 @@ bash scripts/demo.sh                # demostración automática
 ├── .gitignore
 ├── app-go/                  # cliente y servidor de chat en Go (ver su README)
 │   ├── cmd/                 # client/ y server/
-│   ├── internal/            # models, protocol, client, handlers, services, storage
+│   ├── internal/            # models, services, storage, authclient, httpapi, handlers, protocol, client
 │   ├── data/                # users.json y rooms.json de prueba
-│   ├── scripts/demo.sh
+│   ├── scripts/demo_final.sh
 │   └── go.mod
-├── auth-service/            # servicio de autenticación en FastAPI (en desarrollo)
+├── auth-service/            # servicio de autenticación en FastAPI
 ├── network/                 # Fase 2 de Redes: prototipo de red entre las dos sedes
 │   ├── addressing/          # tablas de direccionamiento VLSM
 │   ├── configs/             # respaldos de configuración (R-A.txt, SW-A1.txt, etc.)
@@ -55,32 +59,36 @@ bash scripts/demo.sh                # demostración automática
 │   └── tests/               # capturas y pruebas de conectividad
 └── docs/
     ├── etapa1/              # Etapa 1: planeación (PDF y diagramas de casos de uso)
-    ├── seguridad/           # Fundamentos de Seguridad, Fase 2: diseño de seguridad
-    └── poo/                 # Programación Orientada a Objetos, entrega de la semana 10
+    ├── fase3-seguridad/     # Fundamentos de Seguridad, Fase 3
+    ├── fase-final-poo/      # Entrega final de POO: informe PDF y evidencias de pruebas
+    ├── DECLARACION_IA.md
+    ├── REPARTO_RESPONSABILIDADES.md
+    └── GUIA_GIT_ENTREGA_FINAL.md
 ```
 
 ## Estado del proyecto
 
 - [x] Etapa 1: planeación del software
-- [ ] Prototipo de red en Packet Tracer (Fase 2 de Redes, en curso)
-- [ ] Diseño de seguridad (Fase 2 de Fundamentos de Seguridad, en revisión)
 - [x] Prototipo funcional del chat en Go (semana 10)
-- [ ] Servicio de autenticación FastAPI
-- [ ] Integración Go + FastAPI + red (semanas 11 y 12)
-- [ ] Estadísticas, pruebas completas y presentación final
+- [x] Servicio de autenticación FastAPI (Seguridad, Fase 3)
+- [x] Integración Go + FastAPI con `net/http` y canal TCP con `net` (entrega final de POO)
+- [x] Editar y borrar mensajes propios (PUT y DELETE)
+- [ ] TLS entre cliente, servidor y FastAPI
+- [ ] Prueba entre equipos reales de las dos sedes (la red está en Packet Tracer / OpenWrt, ver `network/`)
+- [ ] Estadísticas y presentación final de las otras materias
 
 ## Autores y contribuciones
 
 | Integrante | Usuario de GitHub |
 |---|---|
 | Cesar Arciniegas | Cxrnvy |
-| Ariel Guerrero | Arialejo01 |
-| Jorge Aguilar | jeaguilarg007-lang |
+| Ariel Guerrero | [COMPLETAR] |
+| Jorge Aguilar | [COMPLETAR] |
 
 Cada integrante hace sus commits desde su propia cuenta. Los mensajes usan un prefijo (`feat:`, `fix:`, `docs:`, `test:`, `chore:`) y antes de subir cambios se hace `git pull --rebase`.
 
 ## Licencia, créditos y uso de IA
 
 - **Licencia:** MIT (archivo `LICENSE`).
-- **Créditos:** el código de `app-go/` usa solo la biblioteca estándar de Go. Las referencias bibliográficas están en los documentos de `docs/`.
-- **Uso de IA:** se usó Claude (Anthropic, 2026) como apoyo para estructurar código, pruebas y documentos. El equipo revisó el contenido y asume el resultado.
+- **Créditos:** el código de `app-go/` usa solo la biblioteca estándar de Go (`net` y `net/http` para la red). El servicio de `auth-service/` usa FastAPI, PyJWT y argon2-cffi con sus propias licencias. Las referencias bibliográficas están en los documentos de `docs/`.
+- **Uso de IA:** se usó Claude (Anthropic, 2026) como apoyo para estructurar código, pruebas y documentos. El equipo revisa el contenido y asume el resultado. Detalle en `docs/DECLARACION_IA.md`.
