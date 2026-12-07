@@ -1,4 +1,3 @@
-// Package handlers conecta la red (conexiones TCP) con los servicios de negocio.
 package handlers
 
 import (
@@ -12,20 +11,20 @@ import (
 
 const writeTimeout = 5 * time.Second
 
-// connClient es una conexión de un cliente. Varias goroutines pueden escribirle (la suya y las
-// de otros clientes que le envían mensajes), por eso la escritura va protegida con un candado.
+// connClient es la conexión TCP de una persona suscrita. Varias goroutines pueden escribirle (la
+// de su propia conexión y las de las solicitudes HTTP que generan eventos), por eso la escritura
+// va protegida con un candado.
 type connClient struct {
-	conn     net.Conn
-	mu       sync.Mutex
-	enc      *json.Encoder
-	username string // solo lo toca la goroutine propietaria de la conexión
+	conn net.Conn
+	mu   sync.Mutex
+	enc  *json.Encoder
 }
 
 func newConnClient(conn net.Conn) *connClient {
 	return &connClient{conn: conn, enc: json.NewEncoder(conn)}
 }
 
-// Send escribe una respuesta como una línea JSON.
+// Send escribe un evento como una línea JSON.
 func (c *connClient) Send(resp protocol.Response) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -33,8 +32,7 @@ func (c *connClient) Send(resp protocol.Response) error {
 	return c.enc.Encode(resp)
 }
 
-// Hub lleva el registro de qué usuario está conectado por qué conexión, para poder entregarle
-// mensajes en tiempo real.
+// Hub lleva el registro de quién está suscrito por TCP, para poder entregarle eventos en tiempo real.
 type Hub struct {
 	mu      sync.RWMutex
 	clients map[string]*connClient
@@ -47,8 +45,12 @@ func NewHub() *Hub {
 
 func (h *Hub) register(username string, c *connClient) {
 	h.mu.Lock()
-	defer h.mu.Unlock()
+	old := h.clients[username]
 	h.clients[username] = c
+	h.mu.Unlock()
+	if old != nil {
+		old.conn.Close() // una persona tiene una sola suscripción: la nueva reemplaza a la anterior
+	}
 }
 
 // unregister solo borra la entrada si todavía pertenece a esa conexión.
@@ -60,8 +62,19 @@ func (h *Hub) unregister(username string, c *connClient) {
 	}
 }
 
-// deliver envía la respuesta a los usuarios indicados que estén conectados y devuelve cuántos la recibieron.
-func (h *Hub) deliver(usernames []string, resp protocol.Response) int {
+// Disconnect cierra la suscripción de una persona (por ejemplo, cuando cierra sesión).
+func (h *Hub) Disconnect(username string) {
+	h.mu.Lock()
+	c := h.clients[username]
+	delete(h.clients, username)
+	h.mu.Unlock()
+	if c != nil {
+		c.conn.Close()
+	}
+}
+
+// Deliver envía el evento a las personas indicadas que estén suscritas y devuelve cuántas lo recibieron.
+func (h *Hub) Deliver(usernames []string, event protocol.Response) int {
 	h.mu.RLock()
 	targets := make([]*connClient, 0, len(usernames))
 	for _, name := range usernames {
@@ -72,7 +85,7 @@ func (h *Hub) deliver(usernames []string, resp protocol.Response) int {
 	h.mu.RUnlock()
 	delivered := 0
 	for _, c := range targets {
-		if err := c.Send(resp); err == nil {
+		if err := c.Send(event); err == nil {
 			delivered++
 		}
 	}

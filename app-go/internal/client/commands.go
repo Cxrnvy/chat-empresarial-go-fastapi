@@ -5,37 +5,50 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-
-	"github.com/Cxrnvy/chat-empresarial-go-fastapi/app-go/internal/protocol"
 )
 
 // Action dice qué hay que hacer con una línea escrita por el usuario.
 type Action int
 
 const (
-	ActionNone    Action = iota // línea vacía
-	ActionSend                  // enviar una solicitud al servidor
-	ActionSetRoom               // cambiar la sala actual (solo local)
-	ActionHelp                  // mostrar la ayuda
-	ActionQuit                  // salir
+	ActionNone Action = iota
+	ActionHelp
+	ActionQuit
+	ActionSetRoom // cambia la sala actual (solo local)
+	ActionLogin
+	ActionLogout
+	ActionRooms
+	ActionWho
+	ActionJoin
+	ActionSay
+	ActionDM
+	ActionHistory
+	ActionDMHistory
+	ActionEdit
+	ActionDelete
 )
 
 // Command es el resultado de interpretar una línea.
 type Command struct {
-	Action  Action
-	Request protocol.Request
-	Room    string
+	Action Action
+	Room   string
+	User   string
+	Text   string
+	ID     int
+	Limit  int
 }
 
 // HelpText es la ayuda que muestra el cliente.
 const HelpText = `Comandos:
-  /login <usuario>           inicia sesión
+  /login <usuario>           inicia sesión (te pide la contraseña)
   /logout                    cierra la sesión
   /rooms                     lista las salas
   /join <sala>               te une a una sala
   /room <sala>               elige la sala a la que van tus mensajes
   /say <sala> <texto>        envía un mensaje a una sala
   /dm <usuario> <texto>      envía un mensaje directo
+  /edit <id> <texto>         cambia el texto de un mensaje tuyo
+  /delete <id>               borra un mensaje tuyo (un administrador puede borrar cualquiera)
   /history [sala] [n]        últimos n mensajes de una sala
   /dmhistory <usuario> [n]   últimos n mensajes directos con esa persona
   /who                       usuarios conectados
@@ -54,7 +67,7 @@ func ParseCommand(line, currentRoom string) (Command, error) {
 		if currentRoom == "" {
 			return Command{}, errors.New("elige una sala con /room <sala> o usa /say <sala> <texto>")
 		}
-		return send(protocol.Request{Cmd: protocol.CmdSay, Room: currentRoom, Text: line}), nil
+		return Command{Action: ActionSay, Room: currentRoom, Text: line}, nil
 	}
 	name, rest := splitFirst(line[1:])
 	switch name {
@@ -66,18 +79,18 @@ func ParseCommand(line, currentRoom string) (Command, error) {
 		if rest == "" || strings.Contains(rest, " ") {
 			return Command{}, usage("/login <usuario>")
 		}
-		return send(protocol.Request{Cmd: protocol.CmdLogin, User: rest}), nil
+		return Command{Action: ActionLogin, User: rest}, nil
 	case "logout":
-		return send(protocol.Request{Cmd: protocol.CmdLogout}), nil
+		return Command{Action: ActionLogout}, nil
 	case "rooms":
-		return send(protocol.Request{Cmd: protocol.CmdRooms}), nil
+		return Command{Action: ActionRooms}, nil
 	case "who":
-		return send(protocol.Request{Cmd: protocol.CmdWho}), nil
+		return Command{Action: ActionWho}, nil
 	case "join":
 		if rest == "" || strings.Contains(rest, " ") {
 			return Command{}, usage("/join <sala>")
 		}
-		return send(protocol.Request{Cmd: protocol.CmdJoin, Room: rest}), nil
+		return Command{Action: ActionJoin, Room: rest}, nil
 	case "room":
 		if rest == "" || strings.Contains(rest, " ") {
 			return Command{}, usage("/room <sala>")
@@ -88,13 +101,26 @@ func ParseCommand(line, currentRoom string) (Command, error) {
 		if room == "" {
 			return Command{}, usage("/say <sala> <texto>")
 		}
-		return send(protocol.Request{Cmd: protocol.CmdSay, Room: room, Text: text}), nil
+		return Command{Action: ActionSay, Room: room, Text: text}, nil
 	case "dm":
 		to, text := splitFirst(rest)
 		if to == "" {
 			return Command{}, usage("/dm <usuario> <texto>")
 		}
-		return send(protocol.Request{Cmd: protocol.CmdDM, To: to, Text: text}), nil
+		return Command{Action: ActionDM, User: to, Text: text}, nil
+	case "edit":
+		idText, text := splitFirst(rest)
+		id, err := strconv.Atoi(idText)
+		if err != nil || id <= 0 {
+			return Command{}, usage("/edit <id> <texto>")
+		}
+		return Command{Action: ActionEdit, ID: id, Text: text}, nil
+	case "delete":
+		id, err := strconv.Atoi(strings.TrimSpace(rest))
+		if err != nil || id <= 0 {
+			return Command{}, usage("/delete <id>")
+		}
+		return Command{Action: ActionDelete, ID: id}, nil
 	case "history":
 		room, limit := currentRoom, 0
 		for _, f := range strings.Fields(rest) {
@@ -107,7 +133,7 @@ func ParseCommand(line, currentRoom string) (Command, error) {
 		if room == "" {
 			return Command{}, usage("/history <sala> [n]")
 		}
-		return send(protocol.Request{Cmd: protocol.CmdHistory, Room: room, Limit: limit}), nil
+		return Command{Action: ActionHistory, Room: room, Limit: limit}, nil
 	case "dmhistory":
 		fields := strings.Fields(rest)
 		if len(fields) == 0 {
@@ -121,13 +147,11 @@ func ParseCommand(line, currentRoom string) (Command, error) {
 			}
 			limit = n
 		}
-		return send(protocol.Request{Cmd: protocol.CmdDMHistory, With: fields[0], Limit: limit}), nil
+		return Command{Action: ActionDMHistory, User: fields[0], Limit: limit}, nil
 	default:
 		return Command{}, fmt.Errorf("comando desconocido: /%s (escribe /help para ver los comandos)", name)
 	}
 }
-
-func send(req protocol.Request) Command { return Command{Action: ActionSend, Request: req} }
 
 func usage(u string) error { return fmt.Errorf("uso: %s", u) }
 

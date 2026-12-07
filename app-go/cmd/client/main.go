@@ -18,14 +18,18 @@ func main() {
 }
 
 func run() error {
-	addr := flag.String("addr", "127.0.0.1:8080", "dirección IP y puerto del servidor")
-	user := flag.String("user", "", "usuario con el que iniciar sesión automáticamente (opcional)")
+	server := flag.String("server", "http://127.0.0.1:8080", "dirección HTTP del servidor (IP y puerto)")
+	push := flag.String("push", "127.0.0.1:9090", "IP y puerto del canal TCP de mensajes en tiempo real")
+	user := flag.String("user", "", "usuario con el que iniciar sesión al arrancar (opcional)")
 	flag.Parse()
+	// La contraseña nunca se pasa por parámetro (quedaría en el historial de la terminal): se lee
+	// de la variable de entorno CHAT_PASSWORD o se pide por pantalla.
+	password := os.Getenv("CHAT_PASSWORD")
 
-	c, err := client.Dial(*addr, 5*time.Second)
+	api, err := client.NewAPI(*server, 8*time.Second)
 	if err != nil {
 		return err
 	}
-	fmt.Printf("Conectado a %s. Escribe /help para ver los comandos.\n", *addr)
-	return client.Run(c, os.Stdin, os.Stdout, *user)
+	fmt.Printf("Servidor: %s | tiempo real: %s. Escribe /help para ver los comandos.\n", *server, *push)
+	return client.Run(api, *push, os.Stdin, os.Stdout, *user, password)
 }
