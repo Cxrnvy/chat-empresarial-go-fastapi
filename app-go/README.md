@@ -1,23 +1,31 @@
-# app-go: prototipo del chat empresarial en Go
+# app-go: cliente y servidor del chat empresarial
 
-Prototipo funcional de la aplicación cliente-servidor del proyecto integrador de Programación Orientada a Objetos (UIDE). Es un chat de consola: un **servidor** y uno o varios **clientes** que se ejecutan como procesos independientes y se comunican por TCP.
+Esta carpeta tiene la parte en Go del proyecto integrador de Programación Orientada a Objetos (UIDE). Son dos programas que se ejecutan por separado, un **servidor** y un **cliente** de consola, y entre ellos solo hablan por red. Para saber quién es cada persona, el servidor le pregunta al servicio de autenticación en FastAPI (carpeta `auth-service/`); Go no guarda contraseñas ni genera tokens.
 
-## Funcionalidades implementadas
+Para la red usamos únicamente dos paquetes de la biblioteca estándar, como pidió el profesor:
 
-- Identificar al usuario con `/login` (contra `data/users.json`) y cerrar sesión con `/logout`.
-- Enviar mensajes de texto a una sala (`/say`, o escribir directamente después de `/room`).
-- Enviar mensajes directos entre dos personas (`/dm`).
-- Recibir los mensajes en tiempo real, sin tener que consultarlos.
-- Consultar el historial de una sala (`/history`) o de una conversación directa (`/dmhistory`).
-- Ver las salas (`/rooms`), unirse a una sala (`/join`) y ver quién está conectado (`/who`).
-- Validaciones: mensaje vacío o de más de 1000 caracteres, usuario o sala inexistente, usuario desactivado, sala a la que no se pertenece, JSON mal formado y comandos desconocidos.
-- Registro de eventos del servidor por consola (sin el texto de los mensajes).
+- `net/http`: la API del servidor (login, salas, mensajes, historial, editar y borrar), el cliente HTTP de la consola y las llamadas a FastAPI.
+- `net`: un canal TCP aparte, solo para que los mensajes lleguen en vivo sin tener que consultarlos.
 
-## Requisitos de software
+No hay frameworks ni librerías externas. `go.mod` no tiene dependencias.
 
-- Go 1.21 o superior. El prototipo se desarrolló y probó con **Go 1.22.2** en Linux.
-- No usa librerías externas: solo la biblioteca estándar de Go.
-- Para la demostración automática (`scripts/demo.sh`): Bash (Linux, macOS o Codespaces).
+## Cómo se comunican las piezas
+
+```text
+ cliente Go ──HTTP (net/http)──▶ servidor Go ──HTTP (net/http)──▶ FastAPI (auth-service)
+     ▲                              │
+     └────TCP (net): mensajes en vivo┘
+```
+
+1. El cliente hace `POST /login` al servidor. El servidor reenvía usuario y contraseña a FastAPI y devuelve el token que FastAPI emitió.
+2. En cada solicitud siguiente el cliente manda `Authorization: Bearer <token>`. El servidor le pregunta a FastAPI de quién es ese token antes de hacer nada.
+3. Cuando alguien envía, edita o borra un mensaje por HTTP, el servidor avisa por TCP a las personas conectadas que corresponda.
+
+## Requisitos
+
+- Go 1.22 o superior (los patrones de rutas con método, como `GET /rooms`, se agregaron en Go 1.22). Lo probamos con Go 1.24.7 en Linux.
+- Python 3 con las dependencias de `auth-service/requirements.txt` para el servicio de autenticación.
+- Bash y `curl` solo si quieren correr la demostración automática.
 
 ## Instalación
 
@@ -27,121 +35,121 @@ cd chat-empresarial-go-fastapi/app-go
 go build ./...
 ```
 
-## Iniciar el servidor
+## Cómo ejecutar los tres componentes
 
-Desde la carpeta `app-go`:
+Cada uno va en su propia terminal. Los puertos de abajo son los que vienen por defecto.
+
+**1. Servicio de autenticación (FastAPI), puerto 8000**
 
 ```bash
+cd auth-service
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+export AUTH_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
+python -m app.cli create-admin --username cesar      # pide la contraseña
+uvicorn app.server:app --port 8000
+```
+
+En FastAPI no hay registro libre: las cuentas las crea un administrador. Con la cuenta `cesar` (administrador) se crean las demás con `POST /admin/users`. Los nombres tienen que coincidir con los de `app-go/data/users.json` (`cesar`, `ariel`, `jorge`; `lucia` está desactivada a propósito para probar ese caso). La contraseña no puede contener el nombre de usuario y debe tener al menos 12 caracteres.
+
+**2. Servidor de chat (Go)**
+
+```bash
+cd app-go
 go run ./cmd/server
 ```
 
-Parámetros configurables:
-
-| Parámetro | Valor por defecto | Para qué sirve |
+| Parámetro | Por defecto | Para qué sirve |
 |---|---|---|
-| `-addr` | `127.0.0.1:8080` | Dirección IP y puerto en los que escucha el servidor |
+| `-http` | `127.0.0.1:8080` | IP y puerto de la API HTTP |
+| `-push` | `127.0.0.1:9090` | IP y puerto del canal TCP de mensajes en vivo |
+| `-auth-url` | `http://127.0.0.1:8000` | Dirección del servicio FastAPI |
 | `-data` | `data` | Carpeta con `users.json`, `rooms.json` y `messages.jsonl` |
 
-En el diseño de red del proyecto, el servidor de chat vive en la VLAN 20 (Servidores) de la Sede A, cuya IP será asignada dentro de la subred `172.16.64.0/18` (por ejemplo `-addr 172.16.64.10:8080`).
+En el diseño de red del proyecto el servidor vive en la VLAN 20 de la Sede A. Con esa IP, por ejemplo: `go run ./cmd/server -http 10.10.0.194:8080 -push 10.10.0.194:9090`.
 
-## Ejecutar el cliente
-
-En otra terminal, también desde `app-go`:
+**3. Cliente (Go)**, en otra terminal o en otro computador
 
 ```bash
-go run ./cmd/client -user ariel
+cd app-go
+go run ./cmd/client -server http://127.0.0.1:8080 -push 127.0.0.1:9090 -user ariel
 ```
 
-| Parámetro | Valor por defecto | Para qué sirve |
+El cliente pide la contraseña por pantalla. Para automatizar se puede usar la variable de entorno `CHAT_PASSWORD`; la contraseña nunca se pasa como parámetro porque quedaría en el historial de la terminal. Si no ponen `-user`, se entra con `/login <usuario>`.
+
+Para usar el cliente desde otro equipo cambien `-server` y `-push` por la IP del servidor, y arranquen el servidor con una IP o `0.0.0.0` que sea alcanzable desde ahí.
+
+## Comandos del cliente
+
+| Comando | Qué hace | Petición HTTP |
 |---|---|---|
-| `-addr` | `127.0.0.1:8080` | Dirección y puerto del servidor |
-| `-user` | (vacío) | Usuario con el que iniciar sesión automáticamente; si se omite, se usa `/login <usuario>` |
+| `/login <usuario>` | Inicia sesión | `POST /login` |
+| `/logout` | Cierra la sesión | `POST /logout` |
+| `/rooms` | Lista las salas | `GET /rooms` |
+| `/join <sala>` | Te une a una sala | `POST /rooms/{sala}/join` |
+| `/room <sala>` | Elige la sala actual (solo local) | ninguna |
+| `/say <sala> <texto>` o texto suelto | Envía un mensaje a una sala | `POST /rooms/{sala}/messages` |
+| `/dm <usuario> <texto>` | Mensaje directo | `POST /direct/{usuario}/messages` |
+| `/history [sala] [n]` | Últimos mensajes de una sala | `GET /rooms/{sala}/messages?limit=n` |
+| `/dmhistory <usuario> [n]` | Últimos mensajes directos | `GET /direct/{usuario}/messages?limit=n` |
+| `/edit <id> <texto>` | Cambia un mensaje tuyo | `PUT /messages/{id}` |
+| `/delete <id>` | Borra un mensaje tuyo (el administrador puede borrar cualquiera) | `DELETE /messages/{id}` |
+| `/who` | Quién tiene sesión | `GET /who` |
 
-Comandos del cliente (también con `/help`):
+## Códigos de respuesta de la API
 
-```
-/login <usuario>           inicia sesión
-/logout                    cierra la sesión
-/rooms                     lista las salas
-/join <sala>               te une a una sala
-/room <sala>               elige la sala a la que van tus mensajes
-/say <sala> <texto>        envía un mensaje a una sala
-/dm <usuario> <texto>      envía un mensaje directo
-/history [sala] [n]        últimos n mensajes de una sala
-/dmhistory <usuario> [n]   últimos n mensajes directos con esa persona
-/who                       usuarios conectados
-/quit                      sale del programa
-```
-
-## Datos de prueba
-
-| Archivo | Contenido |
+| Código | Cuándo |
 |---|---|
-| `data/users.json` | `cesar` (admin), `ariel` y `jorge` (usuarios) y `lucia` (cuenta desactivada, para probar el rechazo) |
-| `data/rooms.json` | `general` (cesar, ariel, jorge) y `proyectos` (cesar, ariel; jorge puede unirse con `/join`) |
-| `data/messages.jsonl` | Se crea solo al enviar el primer mensaje (no se sube al repositorio) |
+| 200, 201, 204 | Operación realizada (204 al borrar, sin cuerpo) |
+| 400 | Mensaje vacío o de más de 1000 caracteres, JSON mal formado, id no numérico, usuario o sala con nombre inválido |
+| 401 | Falta el token, es falso, venció o está revocado; contraseña incorrecta |
+| 403 | No eres miembro de la sala, el mensaje no es tuyo, cuenta desactivada |
+| 404 | La sala, el usuario o el mensaje no existen; la ruta no existe |
+| 405 | Método HTTP que esa ruta no admite |
+| 503 | FastAPI no responde |
+| 500 | Error interno; al cliente solo le llega un mensaje genérico y el detalle queda en el registro del servidor |
 
-No hay contraseñas: el prototipo solo **identifica** al usuario. La autenticación real la hará el servicio FastAPI de Fundamentos de Seguridad.
+## Estructura del código
 
-## Demostración reproducible
-
-```bash
-bash scripts/demo.sh
+```text
+app-go/
+├── cmd/server/main.go       arranca la API HTTP, el canal TCP y los conecta con FastAPI
+├── cmd/client/main.go       arranca la consola del cliente
+├── internal/models/         entidades: User, Role, Session, Room, Message y los errores de dominio
+├── internal/services/       ChatService: reglas del chat (sesiones, salas, mensajes, editar, borrar)
+├── internal/storage/        Store (interfaz) y FileStore: usuarios, salas y mensajes en archivos
+├── internal/authclient/     cliente HTTP de FastAPI: Login, Validate, Logout
+├── internal/httpapi/        rutas y endpoints (net/http), validación del token y códigos de estado
+├── internal/handlers/       canal TCP (net): suscripción con token y Hub de conexiones
+├── internal/protocol/       cuerpos JSON del HTTP y eventos del canal TCP
+├── internal/client/         cliente HTTP, suscripción TCP, comandos y consola
+├── data/                    users.json y rooms.json de prueba
+└── scripts/demo_final.sh    demostración de extremo a extremo
 ```
 
-El script compila, levanta el servidor sobre una copia de los datos, conecta dos clientes (`ariel` y `jorge`) como procesos independientes y muestra mensajes en tiempo real, historial y varios casos de error (usuario inexistente, cuenta desactivada, mensaje vacío, sala ajena y servidor caído).
+La relación entre las estructuras está explicada en el informe técnico. En corto: `ChatService` contiene un `Store` y un `Authenticator` (composición) y es el único que cambia el estado del chat; `httpapi.API` y `handlers.Handler` solo traducen la red a llamadas al servicio; `Message.Edit` y `Room.AddMember` usan receptor por puntero porque modifican el estado.
 
 ## Pruebas
 
 ```bash
-go test ./...
-go test -race ./...   # además detecta condiciones de carrera
+go vet ./...
+go test -race ./...
+bash scripts/demo_final.sh          # levanta FastAPI real, el servidor Go y dos clientes
+DEMO_HOST=192.168.1.20 bash scripts/demo_final.sh   # lo mismo usando la IP de la máquina
 ```
 
-Las pruebas incluyen una prueba de integración que levanta un servidor real en un puerto local y conecta clientes TCP.
-
-## Estructura de carpetas
-
-```text
-app-go/
-├── cmd/
-│   ├── client/        # main del cliente (flags -addr y -user)
-│   └── server/        # main del servidor (flags -addr y -data)
-├── internal/
-│   ├── models/        # User, Room, Message, Session y errores de dominio
-│   ├── protocol/      # Request y Response: lo que viaja entre cliente y servidor
-│   ├── client/        # conexión TCP, interpretación de comandos y salida
-│   ├── handlers/      # atiende conexiones y entrega mensajes en tiempo real
-│   ├── services/      # ChatService (reglas del chat) y Authenticator
-│   └── storage/       # Store y FileStore (archivos JSON)
-├── data/              # users.json, rooms.json (y messages.jsonl al ejecutar)
-├── scripts/demo.sh    # demostración reproducible
-├── go.mod
-└── README.md
-```
+La demostración crea una base de datos temporal, usa contraseñas de ejemplo que solo viven durante esa ejecución y borra todo al terminar.
 
 ## Limitaciones conocidas
 
-- No hay autenticación real ni cifrado: cualquier persona que conozca un usuario activo puede identificarse como él. Se resolverá con el servicio FastAPI y TLS en las semanas 11 y 12.
-- La comunicación usa TCP con mensajes JSON por línea en lugar de WebSocket, para no depender de librerías externas en esta etapa.
-- Las membresías nuevas hechas con `/join` solo viven en memoria: se pierden al reiniciar el servidor.
-- Los mensajes se guardan en texto plano en `messages.jsonl` (con permisos 0600) y el historial lee el archivo completo en cada consulta.
-- No hay vencimiento de sesiones por inactividad, ni reconexión automática del cliente, ni estadísticas, ni funciones de administración.
-- Probado en Linux; no se ha probado todavía en Windows.
+- El tráfico va por HTTP y TCP sin cifrar: el token y los mensajes viajan en claro por la red. Falta TLS.
+- La contraseña se ve mientras se escribe en el cliente, porque no usamos librerías externas para ocultarla.
+- Las cuentas se crean en FastAPI, pero hay que agregar el mismo nombre a `data/users.json` para que el chat las reconozca. No hay un endpoint de registro en Go.
+- Unirse a una sala (`/join`) solo vive en memoria: al reiniciar el servidor se pierde.
+- Editar o borrar un mensaje reescribe el archivo `messages.jsonl` completo. Para el volumen de este proyecto alcanza, pero no escalaría.
+- Las sesiones del chat viven en memoria; si el servidor se reinicia se recrean con el siguiente token válido.
+- No probamos el sistema entre equipos distintos ni sobre el enlace de las dos sedes; solo en una máquina, con `127.0.0.1` y con su IP de red.
 
-## Autores y contribuciones
+## Créditos, licencia y uso de IA
 
-| Integrante | Contribución | Usuario de GitHub |
-|---|---|---|
-| Cesar Arciniegas | Diseño de la arquitectura general, implementación del servidor TCP, paquete `services` y definición de la interfaz de seguridad. | Cxrnvy |
-| Ariel Guerrero | Diseño de los modelos de dominio (encapsulamiento y POO), persistencia en archivos JSON (`storage`) y pruebas en tiempo real. | Arialejo01 |
-| Jorge Aguilar | Implementación del cliente de consola, protocolo de red, manejo de errores sin panic y ejecución de pruebas unitarias (race conditions). | jeaguilarg007-lang |
-
-Las contribuciones de cada persona se pueden verificar en el historial de commits (`git shortlog -sn`).
-
-## Créditos, licencia y declaración del uso de IA
-
-- **Licencia:** MIT (ver el archivo `LICENSE` en la raíz del repositorio).
-- **Código y librerías:** solo biblioteca estándar de Go; no se copió código de terceros.
-- **Documentación consultada:** Effective Go y la especificación del lenguaje Go (https://go.dev/doc/).
-- **Uso de IA:** se usó Claude (Anthropic, 2026) como apoyo para estructurar el código del prototipo, redactar las pruebas y este README. El equipo revisó, ejecutó y asume el código entregado.
+Trabajo grupal de Cesar Arciniegas, Ariel Guerrero y Jorge Aguilar. Licencia MIT (archivo `LICENSE` en la raíz). Usamos Claude (Anthropic) como apoyo para programar, probar y redactar; la declaración completa está en `docs/DECLARACION_IA.md`. No se usó ninguna librería de terceros en Go.
