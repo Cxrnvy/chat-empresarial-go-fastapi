@@ -119,3 +119,23 @@ func TestNewSessionRequiresUser(t *testing.T) {
 		t.Fatalf("sesión incorrecta: %v", err)
 	}
 }
+
+func TestMessageEdit(t *testing.T) {
+	m, err := NewRoomMessage(1, "ariel", "general", "hola", time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sent := m.SentAt
+	if err := m.Edit("  hola a todos  "); err != nil {
+		t.Fatalf("Edit falló con un texto válido: %v", err)
+	}
+	if m.Text != "hola a todos" || !m.Edited || !m.SentAt.Equal(sent) {
+		t.Fatalf("Edit no dejó el mensaje como se esperaba: %+v", m)
+	}
+	if err := m.Edit("   "); !errors.Is(err, ErrEmptyMessage) {
+		t.Fatalf("Edit aceptó un texto vacío: %v", err)
+	}
+	if m.Text != "hola a todos" {
+		t.Fatal("un Edit inválido no debe cambiar el texto")
+	}
+}

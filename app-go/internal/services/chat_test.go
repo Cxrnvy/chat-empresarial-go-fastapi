@@ -195,3 +195,61 @@ func TestListRooms(t *testing.T) {
 		t.Fatalf("lista de salas incorrecta: %+v, %v", rooms, err)
 	}
 }
+
+func TestEnsureSession(t *testing.T) {
+	svc := newService(t)
+	first, err := svc.EnsureSession("ariel", "10.0.0.1:1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := svc.EnsureSession("ariel", "10.0.0.2:2")
+	if err != nil || again != first {
+		t.Fatalf("EnsureSession debe devolver la misma sesión si ya existe: %v", err)
+	}
+	if _, err := svc.EnsureSession("lucia", ""); !errors.Is(err, models.ErrInactiveUser) {
+		t.Fatalf("una cuenta desactivada no debe tener sesión: %v", err)
+	}
+	if _, err := svc.EnsureSession("nadie", ""); !errors.Is(err, models.ErrUnknownUser) {
+		t.Fatalf("un usuario fuera del directorio no debe tener sesión: %v", err)
+	}
+}
+
+func TestEditAndDeleteMessage(t *testing.T) {
+	svc := newService(t)
+	login(t, svc, "ariel", "jorge", "cesar")
+	msg, _, err := svc.SendToRoom("ariel", "general", "hola")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, _, err := svc.EditMessage("jorge", msg.ID, "hackeado"); !errors.Is(err, models.ErrNotAuthor) {
+		t.Fatalf("otra persona no debe poder editar: %v", err)
+	}
+	edited, who, err := svc.EditMessage("ariel", msg.ID, "hola equipo")
+	if err != nil || edited.Text != "hola equipo" || !edited.Edited || len(who) != 3 {
+		t.Fatalf("la edición del autor falló: %+v %v %v", edited, who, err)
+	}
+	if _, _, err := svc.EditMessage("ariel", msg.ID, ""); !errors.Is(err, models.ErrEmptyMessage) {
+		t.Fatalf("la edición debe validar el texto: %v", err)
+	}
+	if _, _, err := svc.EditMessage("ariel", 999, "x"); !errors.Is(err, models.ErrMessageNotFound) {
+		t.Fatalf("editar un id inexistente: %v", err)
+	}
+	if _, _, err := svc.DeleteMessage("jorge", false, msg.ID); !errors.Is(err, models.ErrNotAuthor) {
+		t.Fatalf("otra persona no debe poder borrar: %v", err)
+	}
+	if _, _, err := svc.DeleteMessage("cesar", true, msg.ID); err != nil {
+		t.Fatalf("un administrador sí puede borrar: %v", err)
+	}
+	hist, _ := svc.RoomHistory("ariel", "general", 10)
+	if len(hist) != 0 {
+		t.Fatalf("el mensaje borrado no debe aparecer en el historial: %+v", hist)
+	}
+	if _, _, err := svc.DeleteMessage("ariel", false, msg.ID); !errors.Is(err, models.ErrMessageNotFound) {
+		t.Fatalf("borrar dos veces: %v", err)
+	}
+	dm, _ := svc.SendDirect("ariel", "jorge", "privado")
+	if _, who, err := svc.DeleteMessage("ariel", false, dm.ID); err != nil || len(who) != 2 {
+		t.Fatalf("el autor borra su mensaje directo: %v %v", who, err)
+	}
+}

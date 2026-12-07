@@ -20,6 +20,8 @@ var (
 	ErrSelfMessage     = errors.New("no puedes enviarte un mensaje directo a ti mismo")
 	ErrInvalidRequest  = errors.New("solicitud inválida")
 	ErrUnknownCommand  = errors.New("comando desconocido")
+	ErrMessageNotFound = errors.New("el mensaje no existe")
+	ErrNotAuthor       = errors.New("solo el autor del mensaje puede modificarlo (o un administrador, para borrarlo)")
 )
 
 // UserErrors agrupa los errores que el servidor puede mostrar al cliente sin riesgo.
@@ -28,4 +30,5 @@ var UserErrors = []error{
 	ErrEmptyMessage, ErrMessageTooLong, ErrInvalidUsername, ErrInvalidRoom, ErrInvalidRole,
 	ErrUnknownUser, ErrInactiveUser, ErrUnknownRoom, ErrNotMember, ErrNotLoggedIn,
 	ErrAlreadyLoggedIn, ErrSelfMessage, ErrInvalidRequest, ErrUnknownCommand,
+	ErrMessageNotFound, ErrNotAuthor,
 }

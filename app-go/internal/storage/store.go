@@ -12,4 +12,6 @@ type Store interface {
 	NextMessageID() int
 	AppendMessage(msg models.Message) error
 	Messages() ([]models.Message, error)
+	UpdateMessage(msg models.Message) error
+	DeleteMessage(id int) (models.Message, error)
 }

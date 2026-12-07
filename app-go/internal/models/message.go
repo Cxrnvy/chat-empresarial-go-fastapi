@@ -18,6 +18,7 @@ type Message struct {
 	To     string    `json:"to,omitempty"`
 	Text   string    `json:"text"`
 	SentAt time.Time `json:"sent_at"`
+	Edited bool      `json:"edited,omitempty"`
 }
 
 // ValidateText limpia los espacios sobrantes y comprueba que el texto no esté vacío ni sea muy largo.
@@ -56,4 +57,16 @@ func (m Message) IsDirect() bool { return m.To != "" }
 // BetweenUsers indica si el mensaje directo es entre esas dos personas, en cualquier sentido.
 func (m Message) BetweenUsers(a, b string) bool {
 	return m.IsDirect() && ((m.From == a && m.To == b) || (m.From == b && m.To == a))
+}
+
+// Edit cambia el texto del mensaje y lo marca como editado. Usa receptor por puntero porque
+// modifica el estado; la hora original de envío no cambia.
+func (m *Message) Edit(text string) error {
+	clean, err := ValidateText(text)
+	if err != nil {
+		return err
+	}
+	m.Text = clean
+	m.Edited = true
+	return nil
 }

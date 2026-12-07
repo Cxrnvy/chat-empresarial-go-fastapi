@@ -99,3 +99,50 @@ func TestCorruptMessagesFile(t *testing.T) {
 		t.Fatal("se aceptó un archivo de mensajes corrupto")
 	}
 }
+
+func TestUpdateAndDeleteMessage(t *testing.T) {
+	dir := seedDir(t)
+	fs, err := NewFileStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC)
+	for i, text := range []string{"uno", "dos", "tres"} {
+		m, _ := models.NewRoomMessage(i+1, "ariel", "general", text, at)
+		if err := fs.AppendMessage(m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	edited, _ := models.NewRoomMessage(2, "ariel", "general", "dos editado", at)
+	edited.Edited = true
+	if err := fs.UpdateMessage(edited); err != nil {
+		t.Fatalf("UpdateMessage: %v", err)
+	}
+	if _, err := fs.DeleteMessage(1); err != nil {
+		t.Fatalf("DeleteMessage: %v", err)
+	}
+	msgs, err := fs.Messages()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(msgs) != 2 || msgs[0].Text != "dos editado" || !msgs[0].Edited || msgs[1].ID != 3 {
+		t.Fatalf("contenido inesperado después de editar y borrar: %+v", msgs)
+	}
+	if err := fs.UpdateMessage(models.Message{ID: 99}); !errors.Is(err, models.ErrMessageNotFound) {
+		t.Fatalf("UpdateMessage de un id inexistente: %v", err)
+	}
+	if _, err := fs.DeleteMessage(99); !errors.Is(err, models.ErrMessageNotFound) {
+		t.Fatalf("DeleteMessage de un id inexistente: %v", err)
+	}
+	info, err := os.Stat(filepath.Join(dir, "messages.jsonl"))
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("el historial reescrito debe conservar permisos 0600: %v %v", info, err)
+	}
+	// El siguiente id no debe repetir uno ya usado, aunque se haya borrado el último mensaje.
+	if _, err := fs.DeleteMessage(3); err != nil {
+		t.Fatal(err)
+	}
+	if fs.NextMessageID() != 4 {
+		t.Fatalf("NextMessageID = %d, se esperaba 4", fs.NextMessageID())
+	}
+}

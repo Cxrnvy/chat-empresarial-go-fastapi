@@ -85,6 +85,27 @@ func (s *ChatService) Login(username, credential, remoteAddr string) (*models.Se
 	return session, nil
 }
 
+// EnsureSession devuelve la sesión del usuario y la crea si no existe. Lo usa la capa HTTP: cuando el
+// servicio FastAPI ya comprobó la contraseña o el token, aquí solo falta comprobar que la persona
+// exista y esté activa en el directorio del chat.
+func (s *ChatService) EnsureSession(username, remoteAddr string) (*models.Session, error) {
+	user, err := s.auth.Authenticate(username, "")
+	if err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if existing, ok := s.sessions[username]; ok {
+		return existing, nil
+	}
+	session, err := models.NewSession(user, remoteAddr, s.now())
+	if err != nil {
+		return nil, err
+	}
+	s.sessions[username] = session
+	return session, nil
+}
+
 // Logout cierra la sesión del usuario.
 func (s *ChatService) Logout(username string) error {
 	s.mu.Lock()
@@ -239,6 +260,76 @@ func (s *ChatService) DirectHistory(requester, other string, limit int) ([]model
 		}
 	}
 	return lastN(out, limit), nil
+}
+
+// EditMessage cambia el texto de un mensaje. Solo puede hacerlo su autor. Devuelve el mensaje ya
+// editado y las personas a las que hay que avisar del cambio.
+func (s *ChatService) EditMessage(requester string, id int, text string) (models.Message, []string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.requireSession(requester); err != nil {
+		return models.Message{}, nil, err
+	}
+	msg, err := s.findMessage(id)
+	if err != nil {
+		return models.Message{}, nil, err
+	}
+	if msg.From != requester {
+		return models.Message{}, nil, models.ErrNotAuthor
+	}
+	if err := msg.Edit(text); err != nil {
+		return models.Message{}, nil, err
+	}
+	if err := s.store.UpdateMessage(msg); err != nil {
+		return models.Message{}, nil, err
+	}
+	return msg, s.recipients(msg), nil
+}
+
+// DeleteMessage borra un mensaje. Puede hacerlo su autor o una persona con rol de administrador
+// (isAdmin lo decide quien llama, a partir del rol que informó el servicio de autenticación).
+func (s *ChatService) DeleteMessage(requester string, isAdmin bool, id int) (models.Message, []string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.requireSession(requester); err != nil {
+		return models.Message{}, nil, err
+	}
+	msg, err := s.findMessage(id)
+	if err != nil {
+		return models.Message{}, nil, err
+	}
+	if msg.From != requester && !isAdmin {
+		return models.Message{}, nil, models.ErrNotAuthor
+	}
+	if _, err := s.store.DeleteMessage(id); err != nil {
+		return models.Message{}, nil, err
+	}
+	return msg, s.recipients(msg), nil
+}
+
+// findMessage busca un mensaje por su identificador. Debe llamarse con el candado tomado.
+func (s *ChatService) findMessage(id int) (models.Message, error) {
+	all, err := s.store.Messages()
+	if err != nil {
+		return models.Message{}, err
+	}
+	for _, m := range all {
+		if m.ID == id {
+			return m, nil
+		}
+	}
+	return models.Message{}, models.ErrMessageNotFound
+}
+
+// recipients dice a quién se le avisa de un cambio en un mensaje: a la sala o a las dos personas.
+func (s *ChatService) recipients(m models.Message) []string {
+	if m.IsDirect() {
+		return []string{m.From, m.To}
+	}
+	if r, ok := s.rooms[m.Room]; ok {
+		return r.Members()
+	}
+	return []string{m.From}
 }
 
 // requireSession debe llamarse con el candado tomado.

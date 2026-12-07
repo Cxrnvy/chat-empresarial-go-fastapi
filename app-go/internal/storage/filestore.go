@@ -171,3 +171,72 @@ func (f *FileStore) readMessages() ([]models.Message, error) {
 	}
 	return msgs, nil
 }
+
+// UpdateMessage reemplaza un mensaje existente (se usa al editarlo).
+func (f *FileStore) UpdateMessage(msg models.Message) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	msgs, err := f.readMessages()
+	if err != nil {
+		return err
+	}
+	for i := range msgs {
+		if msgs[i].ID == msg.ID {
+			msgs[i] = msg
+			return f.writeMessages(msgs)
+		}
+	}
+	return models.ErrMessageNotFound
+}
+
+// DeleteMessage elimina un mensaje y devuelve el mensaje borrado.
+func (f *FileStore) DeleteMessage(id int) (models.Message, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	msgs, err := f.readMessages()
+	if err != nil {
+		return models.Message{}, err
+	}
+	for i := range msgs {
+		if msgs[i].ID == id {
+			deleted := msgs[i]
+			msgs = append(msgs[:i], msgs[i+1:]...)
+			return deleted, f.writeMessages(msgs)
+		}
+	}
+	return models.Message{}, models.ErrMessageNotFound
+}
+
+// writeMessages reescribe todo el historial. Primero escribe un archivo temporal y luego lo renombra,
+// para que un corte a mitad de escritura no deje el historial a medias. El llamador tiene el candado.
+func (f *FileStore) writeMessages(msgs []models.Message) error {
+	tmp, err := os.CreateTemp(f.dir, "messages-*.tmp")
+	if err != nil {
+		return fmt.Errorf("no se pudo crear el archivo temporal: %w", err)
+	}
+	defer os.Remove(tmp.Name()) // si el rename sale bien, ya no existe y esto no hace nada
+	if err := tmp.Chmod(0o600); err != nil {
+		tmp.Close()
+		return fmt.Errorf("no se pudieron ajustar los permisos: %w", err)
+	}
+	w := bufio.NewWriter(tmp)
+	for _, m := range msgs {
+		line, err := json.Marshal(m)
+		if err != nil {
+			tmp.Close()
+			return fmt.Errorf("no se pudo convertir el mensaje a JSON: %w", err)
+		}
+		w.Write(append(line, '\n'))
+	}
+	if err := w.Flush(); err != nil {
+		tmp.Close()
+		return fmt.Errorf("no se pudo escribir el historial: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("no se pudo cerrar el archivo temporal: %w", err)
+	}
+	if err := os.Rename(tmp.Name(), filepath.Join(f.dir, messagesFile)); err != nil {
+		return fmt.Errorf("no se pudo reemplazar el historial: %w", err)
+	}
+	return nil
+}
