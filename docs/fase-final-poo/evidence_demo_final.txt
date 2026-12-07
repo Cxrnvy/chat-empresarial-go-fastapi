@@ -1,0 +1,87 @@
+
+=== 0. Compilando el servidor y el cliente Go
+
+=== 1. Levantando el servicio de autenticación FastAPI (base de datos temporal)
+Administrator 'cesar' created.
+  Usuarios creados en FastAPI: cesar (admin), ariel, jorge
+
+=== 2. Levantando el servidor de chat Go (HTTP en http://127.0.0.1:18080, TCP en 127.0.0.1:19090)
+  OK   el servidor responde en /health (HTTP 200)
+
+=== 3. Autenticación (integración con FastAPI)
+  OK   login con contraseña incorrecta se rechaza (HTTP 401)
+  OK   login con usuario inexistente se rechaza (HTTP 401)
+  OK   login sin contraseña se rechaza (HTTP 400)
+  OK   login con credenciales válidas (HTTP 200)
+  OK   login de jorge (HTTP 200)
+  OK   login de cesar (administrador) (HTTP 200)
+  OK   recurso protegido sin token se rechaza (HTTP 401)
+  OK   recurso protegido con token falso se rechaza (HTTP 401)
+  OK   recurso protegido con token válido (HTTP 200)
+  Respuesta de /rooms: {"rooms":[{"name":"general","member":true},{"name":"proyectos","member":true}]}
+
+=== 4. Operaciones: registrar, consultar, modificar y eliminar mensajes
+  OK   enviar mensaje a una sala (POST) (HTTP 201)
+  OK   mensaje vacío se rechaza (HTTP 400)
+  OK   sala inexistente (recurso no encontrado) (HTTP 404)
+  OK   enviar a una sala sin ser miembro (no autorizado) (HTTP 403)
+  OK   JSON mal formado se rechaza (HTTP 400)
+  OK   enviar mensaje directo (HTTP 201)
+  OK   consultar historial de la sala (GET) (HTTP 200)
+  Historial: {"messages":[{"id":1,"from":"ariel","room":"general","text":"hola equipo","sent_at":"2026-12-07T13:41:48.171202319-05:00"}]}
+  OK   editar un mensaje ajeno se rechaza (HTTP 403)
+  OK   editar un mensaje propio (PUT) (HTTP 200)
+  OK   editar un mensaje inexistente (HTTP 404)
+  OK   borrar un mensaje ajeno siendo usuario se rechaza (HTTP 403)
+  OK   el administrador borra un mensaje ajeno (DELETE) (HTTP 204)
+  OK   borrar un mensaje ya borrado (HTTP 404)
+  OK   método HTTP no permitido (HTTP 405)
+
+=== 5. Mensajes en tiempo real por TCP entre dos clientes independientes
+--- salida del cliente de ariel ---
+Servidor: http://127.0.0.1:18080 | tiempo real: 127.0.0.1:19090. Escribe /help para ver los comandos.
+OK: sesión iniciada como ariel (rol user)
+OK: mensaje 3 enviado a general
+[13:41:49] #3 [general] ariel: hola jorge, ¿ves esto en vivo?
+[editado] [13:41:49] #3 [general] ariel: hola jorge, ¿ves esto en vivo? (corregido) (editado)
+OK: mensaje 3 editado
+[borrado] el mensaje #3 fue eliminado
+OK: mensaje 3 eliminado
+--- salida del cliente de jorge (recibió en tiempo real) ---
+Servidor: http://127.0.0.1:18080 | tiempo real: 127.0.0.1:19090. Escribe /help para ver los comandos.
+OK: sesión iniciada como jorge (rol user)
+[13:41:49] #3 [general] ariel: hola jorge, ¿ves esto en vivo?
+[editado] [13:41:49] #3 [general] ariel: hola jorge, ¿ves esto en vivo? (corregido) (editado)
+[borrado] el mensaje #3 fue eliminado
+  OK   jorge recibió el mensaje en tiempo real
+  OK   jorge recibió la edición
+  OK   jorge recibió el borrado
+
+=== 6. Cierre de sesión
+  OK   logout (HTTP 200)
+  OK   el token revocado ya no sirve (HTTP 401)
+
+=== 7. Servicio de autenticación no disponible (se apaga FastAPI)
+  OK   login con FastAPI caído da error controlado (HTTP 503)
+  Mensaje: {"error":"el servicio de autenticación no está disponible, intenta más tarde"}
+  OK   recurso protegido con FastAPI caído da error controlado (HTTP 503)
+  OK   el servidor de chat sigue vivo (HTTP 200)
+--- cliente de consola con FastAPI caído ---
+Servidor: http://127.0.0.1:18080 | tiempo real: 127.0.0.1:19090. Escribe /help para ver los comandos.
+ERROR: el servicio de autenticación no está disponible, intenta más tarde
+ERROR: primero inicia sesión con /login <usuario>
+
+=== 8. Revisión del registro del servidor (no debe contener contraseñas, tokens ni texto de mensajes)
+  OK   el registro no contiene datos sensibles
+--- primeras líneas del registro ---
+2026/12/07 13:41:47 API HTTP en 127.0.0.1:18080 | canal TCP en 127.0.0.1:19090 | autenticación en http://127.0.0.1:18000 | datos en /tmp/tmp.unG3eOt1KR
+2026/12/07 13:41:47 evento="POST /login" usuario="ariel" origen=127.0.0.1:49964 resultado=rechazado detalle="401: usuario o contraseña incorrectos"
+2026/12/07 13:41:47 evento="POST /login" usuario="fantasma" origen=127.0.0.1:49968 resultado=rechazado detalle="401: usuario o contraseña incorrectos"
+2026/12/07 13:41:47 evento="POST /login" usuario="-" origen=127.0.0.1:49984 resultado=rechazado detalle="400: solicitud inválida: faltan el usuario o la contraseña"
+2026/12/07 13:41:47 evento="login" usuario="ariel" origen=127.0.0.1:49988 resultado=ok
+2026/12/07 13:41:47 evento="login" usuario="jorge" origen=127.0.0.1:49996 resultado=ok
+2026/12/07 13:41:48 evento="login" usuario="cesar" origen=127.0.0.1:49998 resultado=ok
+2026/12/07 13:41:48 evento="GET /rooms" usuario="-" origen=127.0.0.1:50004 resultado=rechazado detalle="401: la sesión no es válida o ya venció, inicia sesión de nuevo"
+  permisos de messages.jsonl: -rw-------
+
+=== Resumen: 33 comprobaciones correctas, 0 con falla

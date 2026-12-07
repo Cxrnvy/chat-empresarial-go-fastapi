@@ -1,0 +1,63 @@
+--- PASS: TestLoginValidateLogout (0.00s)
+--- PASS: TestServiceUnavailable (0.00s)
+--- PASS: TestServerErrorIsUnavailable (0.00s)
+--- PASS: TestNewRejectsBadURL (0.00s)
+PASS
+ok  	github.com/Cxrnvy/chat-empresarial-go-fastapi/app-go/internal/authclient	1.018s
+--- PASS: TestParseCommand (0.00s)
+--- PASS: TestParseCommandFields (0.00s)
+--- PASS: TestAPIFlow (0.01s)
+--- PASS: TestServerUnreachable (0.00s)
+--- PASS: TestRunConsoleWithRealTimeMessage (0.04s)
+--- PASS: TestRunWrongPassword (0.00s)
+PASS
+ok  	github.com/Cxrnvy/chat-empresarial-go-fastapi/app-go/internal/client	1.068s
+--- PASS: TestLoginAndProtectedAccess (0.01s)
+--- PASS: TestAccountNotInChatDirectory (0.00s)
+--- PASS: TestFastAPIUnavailable (0.00s)
+--- PASS: TestRoomsMessagesAndValidation (0.01s)
+--- PASS: TestDirectMessages (0.01s)
+--- PASS: TestEditAndDeleteRules (0.02s)
+--- PASS: TestLogoutRevokesAccess (0.00s)
+--- PASS: TestLogsDoNotLeakSecrets (0.00s)
+--- PASS: TestRealTimeDeliveryOverTCP (0.01s)
+--- PASS: TestTCPSubscriptionRejectsBadToken (0.00s)
+--- PASS: TestLogoutClosesTCPChannel (0.00s)
+PASS
+ok  	github.com/Cxrnvy/chat-empresarial-go-fastapi/app-go/internal/httpapi	1.106s
+--- PASS: TestNewUser (0.00s)
+--- PASS: TestUserSetActive (0.00s)
+--- PASS: TestRoomMembers (0.00s)
+--- PASS: TestValidateText (0.00s)
+--- PASS: TestMessageConstructors (0.00s)
+--- PASS: TestNewSessionRequiresUser (0.00s)
+--- PASS: TestMessageEdit (0.00s)
+PASS
+ok  	github.com/Cxrnvy/chat-empresarial-go-fastapi/app-go/internal/models	1.017s
+--- PASS: TestLoginLogout (0.00s)
+--- PASS: TestSendToRoom (0.00s)
+--- PASS: TestJoinRoom (0.00s)
+--- PASS: TestSendDirect (0.00s)
+--- PASS: TestHistory (0.00s)
+--- PASS: TestListRooms (0.00s)
+--- PASS: TestEnsureSession (0.00s)
+--- PASS: TestEditAndDeleteMessage (0.00s)
+PASS
+ok  	github.com/Cxrnvy/chat-empresarial-go-fastapi/app-go/internal/services	1.022s
+--- PASS: TestLoadUsersAndRooms (0.00s)
+--- PASS: TestInvalidDataIsRejected (0.00s)
+--- PASS: TestMissingDirectory (0.00s)
+--- PASS: TestAppendAndReadMessages (0.00s)
+--- PASS: TestCorruptMessagesFile (0.00s)
+--- PASS: TestUpdateAndDeleteMessage (0.00s)
+PASS
+ok  	github.com/Cxrnvy/chat-empresarial-go-fastapi/app-go/internal/storage	1.019s
+	github.com/Cxrnvy/chat-empresarial-go-fastapi/app-go/cmd/client		coverage: 0.0% of statements
+	github.com/Cxrnvy/chat-empresarial-go-fastapi/app-go/cmd/server		coverage: 0.0% of statements
+ok  	github.com/Cxrnvy/chat-empresarial-go-fastapi/app-go/internal/authclient	0.013s	coverage: 86.3% of statements
+ok  	github.com/Cxrnvy/chat-empresarial-go-fastapi/app-go/internal/client	0.080s	coverage: 72.0% of statements
+	github.com/Cxrnvy/chat-empresarial-go-fastapi/app-go/internal/handlers		coverage: 0.0% of statements
+ok  	github.com/Cxrnvy/chat-empresarial-go-fastapi/app-go/internal/httpapi	0.031s	coverage: 88.0% of statements
+ok  	github.com/Cxrnvy/chat-empresarial-go-fastapi/app-go/internal/models	0.003s	coverage: 86.7% of statements
+ok  	github.com/Cxrnvy/chat-empresarial-go-fastapi/app-go/internal/services	0.017s	coverage: 87.9% of statements
+ok  	github.com/Cxrnvy/chat-empresarial-go-fastapi/app-go/internal/storage	0.010s	coverage: 81.5% of statements
