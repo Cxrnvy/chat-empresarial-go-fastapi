@@ -1,5 +1,5 @@
-Validación de seguridad, Fase 4. Directorio temporal: /tmp/tmp.HruikBZjxQ
-Fecha: 2026-12-08T04:18:19Z   Go: go1.24.7   Python: Python 3.13.18
+Validación de seguridad, Fase 4. Directorio temporal: /tmp/tmp.rt5W2X8ccB
+Fecha: 2026-12-08T04:43:11Z   Go: go1.25.1   Python: Python 3.13.5
 Administrator 'cesar' created.
 Cuentas de prueba creadas en FastAPI: cesar (administrador), ariel, jorge, lucia, bloqueo, prueba_a, prueba_b
 Directorio del chat (users.json): cesar admin, ariel, jorge, lucia desactivada, bloqueo
@@ -53,9 +53,9 @@ Directorio del chat (users.json): cesar admin, ariel, jorge, lucia desactivada, 
   >> RESULTADO PS-04: APROBADA (5 comprobaciones correctas, 0 con falla)
 
 === PS-05  Acceso permitido a recursos autorizados
-    POST /rooms/general/messages -> HTTP 201 {"id":1,"from":"ariel","room":"general","text":"mensaje de validación 1","sent_at":"2026-12-07T23:18:24.501553213-05:00"}
+    POST /rooms/general/messages -> HTTP 201 {"id":1,"from":"ariel","room":"general","text":"mensaje de validación 1","sent_at":"2026-12-07T23:43:13.709867821-05:00"}
   OK     un miembro envía a su sala (HTTP 201)
-    GET /rooms/general/messages -> HTTP 200 {"messages":[{"id":1,"from":"ariel","room":"general","text":"mensaje de validación 1","sent_at":"2026-12-07T23:18:24.501553213-05:00"}]}
+    GET /rooms/general/messages -> HTTP 200 {"messages":[{"id":1,"from":"ariel","room":"general","text":"mensaje de validación 1","sent_at":"2026-12-07T23:43:13.709867821-05:00"}]}
   OK     otro miembro lee el historial de la misma sala (HTTP 200)
   OK     envío de mensaje directo (HTTP 201)
   OK     el destinatario lee el mensaje directo (HTTP 200)
@@ -148,13 +148,13 @@ Directorio del chat (users.json): cesar admin, ariel, jorge, lucia desactivada, 
   >> RESULTADO PS-20: PARCIAL (1 comprobaciones correctas, 1 con falla)
 
 === PS-09  Protección de las contraseñas almacenadas
-    ariel      $argon2id$v=19$m=65536,t=3,p=4$yw1xOIdlhqET6...
-    bloqueo    $argon2id$v=19$m=65536,t=3,p=4$OkZAiM7kjk+8r...
-    cesar      $argon2id$v=19$m=65536,t=3,p=4$+QlhK7ObjU8pW...
-    jorge      $argon2id$v=19$m=65536,t=3,p=4$xYF+vHMfZH/5G...
-    lucia      $argon2id$v=19$m=65536,t=3,p=4$WHk149ek/+aBP...
-    prueba_a   $argon2id$v=19$m=65536,t=3,p=4$Yj1xzBXzkMle0...
-    prueba_b   $argon2id$v=19$m=65536,t=3,p=4$JgWtenX6Za4nh...
+    ariel      $argon2id$v=19$m=65536,t=3,p=4$l3O6ks4ZsCYID...
+    bloqueo    $argon2id$v=19$m=65536,t=3,p=4$Ebjs5GCqrwIzj...
+    cesar      $argon2id$v=19$m=65536,t=3,p=4$U766SS9FxKVnt...
+    jorge      $argon2id$v=19$m=65536,t=3,p=4$3HKnvollaw7Cb...
+    lucia      $argon2id$v=19$m=65536,t=3,p=4$py2Hex8qQLvqo...
+    prueba_a   $argon2id$v=19$m=65536,t=3,p=4$GUbhZNbmP7vsn...
+    prueba_b   $argon2id$v=19$m=65536,t=3,p=4$D7hbqINRCMUgW...
   OK     todas las filas empiezan con $argon2id$ (ninguna contraseña legible)
   OK     prueba_a y prueba_b comparten contraseña pero tienen hashes distintos (sal única)
   OK     ninguna de las 4 contraseñas de demostración aparece en la base ni en los registros (se buscó en los bytes de los archivos)
@@ -164,7 +164,7 @@ Directorio del chat (users.json): cesar admin, ariel, jorge, lucia desactivada, 
 
 === PS-14  Cifrado en reposo del historial de mensajes
     primera línea de messages.jsonl:
-      {"id":2,"from":"ariel","to":"jorge","text":"mensaje directo de validación","sent_at":"2026-12-07T23:18:24.536560243-05:00"}
+      {"id":2,"from":"ariel","to":"jorge","text":"mensaje directo de validación","sent_at":"2026-12-07T23:43:13.739279084-05:00"}
   FALLA  el texto de los mensajes NO se puede leer en el archivo sin la clave (requisito RF-SEC-08)
     permisos de messages.jsonl: 600 (medida complementaria, no cifra el contenido)
   >> RESULTADO PS-14: FALLIDA (0 comprobaciones correctas, 1 con falla)
@@ -178,7 +178,7 @@ WARNING:  Invalid HTTP request received.
   OK     FastAPI negocia tls1_3
   OK     FastAPI no responde HTTP en claro en el puerto TLS
     --- lo que ve quien captura el tráfico ---
-    puerto 18443: 11474 bytes capturados
+    puerto 18443: 18017 bytes capturados
     puerto 18080: 2903 bytes capturados
     puerto 19090: 982 bytes capturados
     puerto 18000: 4759 bytes capturados
@@ -217,23 +217,23 @@ WARNING:  Invalid HTTP request received.
 
 === PS-13  Registro de eventos de seguridad
     registro de FastAPI (eventos seleccionados):
-      {"ts": "2026-12-08T04:18:21+00:00", "event": "login_success", "user": "cesar", "origin": "127.0.0.1", "result": "allowed"}
-      {"ts": "2026-12-08T04:18:22+00:00", "event": "login_success", "user": "ariel", "origin": "127.0.0.1", "result": "allowed"}
-      {"ts": "2026-12-08T04:18:22+00:00", "event": "login_success", "user": "jorge", "origin": "127.0.0.1", "result": "allowed"}
-      {"ts": "2026-12-08T04:18:23+00:00", "event": "login_success", "user": "cesar", "origin": "127.0.0.1", "result": "allowed"}
-      {"ts": "2026-12-08T04:18:23+00:00", "event": "login_failure", "user": "ariel", "origin": "127.0.0.1", "result": "denied", "reason": "bad_password"}
-      {"ts": "2026-12-08T04:18:23+00:00", "event": "login_failure", "user": "fantasma", "origin": "127.0.0.1", "result": "denied", "reason": "unknown_user"}
-      {"ts": "2026-12-08T04:18:23+00:00", "event": "login_failure", "user": "bloqueo", "origin": "127.0.0.1", "result": "denied", "reason": "bad_password"}
-      {"ts": "2026-12-08T04:18:24+00:00", "event": "account_locked", "user": "bloqueo", "origin": "127.0.0.1", "result": "denied", "lock_seconds": 900}
-      {"ts": "2026-12-08T04:18:24+00:00", "event": "login_failure", "user": "bloqueo", "origin": "127.0.0.1", "result": "denied", "reason": "bad_password"}
+      {"ts": "2026-12-08T04:43:12+00:00", "event": "login_success", "user": "cesar", "origin": "127.0.0.1", "result": "allowed"}
+      {"ts": "2026-12-08T04:43:12+00:00", "event": "login_success", "user": "ariel", "origin": "127.0.0.1", "result": "allowed"}
+      {"ts": "2026-12-08T04:43:12+00:00", "event": "login_success", "user": "jorge", "origin": "127.0.0.1", "result": "allowed"}
+      {"ts": "2026-12-08T04:43:13+00:00", "event": "login_success", "user": "cesar", "origin": "127.0.0.1", "result": "allowed"}
+      {"ts": "2026-12-08T04:43:13+00:00", "event": "login_failure", "user": "ariel", "origin": "127.0.0.1", "result": "denied", "reason": "bad_password"}
+      {"ts": "2026-12-08T04:43:13+00:00", "event": "login_failure", "user": "fantasma", "origin": "127.0.0.1", "result": "denied", "reason": "unknown_user"}
+      {"ts": "2026-12-08T04:43:13+00:00", "event": "login_failure", "user": "bloqueo", "origin": "127.0.0.1", "result": "denied", "reason": "bad_password"}
+      {"ts": "2026-12-08T04:43:13+00:00", "event": "account_locked", "user": "bloqueo", "origin": "127.0.0.1", "result": "denied", "lock_seconds": 900}
+      {"ts": "2026-12-08T04:43:13+00:00", "event": "login_failure", "user": "bloqueo", "origin": "127.0.0.1", "result": "denied", "reason": "account_locked"}
     registro del servidor de chat (login correcto, rechazos 401 y accesos denegados 403):
-      2026/12/07 23:18:22 evento="login" usuario="ariel" origen=127.0.0.1 resultado=ok
-      2026/12/07 23:18:22 evento="login" usuario="jorge" origen=127.0.0.1 resultado=ok
-      2026/12/07 23:18:23 evento="POST /login" usuario="ariel" origen=127.0.0.1 resultado=rechazado detalle="401: usuario o contraseña incorrectos"
-      2026/12/07 23:18:23 evento="POST /login" usuario="fantasma" origen=127.0.0.1 resultado=rechazado detalle="401: usuario o contraseña incorrectos"
-      2026/12/07 23:18:24 evento="PUT /messages/1" usuario="jorge" origen=127.0.0.1 resultado=rechazado detalle="403: solo el autor del mensaje puede modificarlo (o un administrador
-      2026/12/07 23:18:24 evento="DELETE /messages/1" usuario="jorge" origen=127.0.0.1 resultado=rechazado detalle="403: solo el autor del mensaje puede modificarlo (o un administra
-      2026/12/07 23:18:24 evento="GET /rooms/proyectos/messages" usuario="jorge" origen=127.0.0.1 resultado=rechazado detalle="403: no eres miembro de esa sala"
+      2026/12/07 23:43:12 evento="login" usuario="ariel" origen=127.0.0.1 resultado=ok
+      2026/12/07 23:43:12 evento="login" usuario="jorge" origen=127.0.0.1 resultado=ok
+      2026/12/07 23:43:13 evento="POST /login" usuario="ariel" origen=127.0.0.1 resultado=rechazado detalle="401: usuario o contraseña incorrectos"
+      2026/12/07 23:43:13 evento="POST /login" usuario="fantasma" origen=127.0.0.1 resultado=rechazado detalle="401: usuario o contraseña incorrectos"
+      2026/12/07 23:43:13 evento="PUT /messages/1" usuario="jorge" origen=127.0.0.1 resultado=rechazado detalle="403: solo el autor del mensaje puede modificarlo (o un administrador
+      2026/12/07 23:43:13 evento="DELETE /messages/1" usuario="jorge" origen=127.0.0.1 resultado=rechazado detalle="403: solo el autor del mensaje puede modificarlo (o un administra
+      2026/12/07 23:43:13 evento="GET /rooms/proyectos/messages" usuario="jorge" origen=127.0.0.1 resultado=rechazado detalle="403: no eres miembro de esa sala"
   OK     cada línea del registro de FastAPI tiene fecha, usuario, origen y resultado
   OK     el registro de FastAPI incluye revocación de sesión, desactivación de cuenta, token rechazado y acceso denegado
   OK     el registro de FastAPI tiene permisos 0600
@@ -259,7 +259,7 @@ tests/test_phase3.py::test_duplicate_username_is_rejected PASSED
 tests/test_phase3.py::test_hash_verification_unit PASSED
 tests/test_phase3.py::test_ps13_log_has_date_user_origin_result_and_no_secrets PASSED
 tests/test_phase3.py::test_service_refuses_to_start_without_a_secret PASSED
-============================= 17 passed in 12.97s ==============================
+======================== 17 passed, 1 warning in 5.72s =========================
 ok  	github.com/Cxrnvy/chat-empresarial-go-fastapi/app-go/internal/authclient	(cached)
 ok  	github.com/Cxrnvy/chat-empresarial-go-fastapi/app-go/internal/client	(cached)
 ok  	github.com/Cxrnvy/chat-empresarial-go-fastapi/app-go/internal/httpapi	(cached)
