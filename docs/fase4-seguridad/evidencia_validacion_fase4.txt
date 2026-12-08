@@ -1,0 +1,291 @@
+Validación de seguridad, Fase 4. Directorio temporal: /tmp/tmp.HruikBZjxQ
+Fecha: 2026-12-08T04:18:19Z   Go: go1.24.7   Python: Python 3.13.18
+Administrator 'cesar' created.
+Cuentas de prueba creadas en FastAPI: cesar (administrador), ariel, jorge, lucia, bloqueo, prueba_a, prueba_b
+Directorio del chat (users.json): cesar admin, ariel, jorge, lucia desactivada, bloqueo
+
+=== PS-01  Inicio de sesión con credenciales válidas
+    POST /login -> HTTP 200 {"token":"<enmascarado>","expires_in":28800,"username":"ariel","role":"user"}
+  OK     login válido de un usuario (HTTP 200)
+  OK     la respuesta trae un token y el rol user
+  OK     login de otro usuario (HTTP 200)
+    POST /login -> HTTP 200 {"token":"<enmascarado>","expires_in":28800,"username":"cesar","role":"admin"}
+  OK     login del administrador (HTTP 200)
+  OK     la respuesta del administrador trae rol admin
+    GET /rooms -> HTTP 200 {"rooms":[{"name":"general","member":true},{"name":"proyectos","member":true}]}
+  OK     el token recién emitido abre un recurso protegido (HTTP 200)
+  >> RESULTADO PS-01: APROBADA (6 comprobaciones correctas, 0 con falla)
+
+=== PS-02  Inicio de sesión con credenciales inválidas
+    POST /login -> HTTP 401 {"error":"usuario o contraseña incorrectos"}
+  OK     contraseña incorrecta se rechaza (HTTP 401)
+    POST /login -> HTTP 401 {"error":"usuario o contraseña incorrectos"}
+  OK     usuario inexistente se rechaza (HTTP 401)
+  OK     ambos rechazos devuelven exactamente el mismo mensaje
+  OK     el rechazo no entrega ningún token
+    POST /login -> HTTP 400 {"error":"solicitud inválida: faltan el usuario o la contraseña"}
+  OK     login sin contraseña se rechaza (HTTP 400)
+  >> RESULTADO PS-02: APROBADA (5 comprobaciones correctas, 0 con falla)
+
+=== PS-03  Bloqueo de la cuenta tras 5 intentos fallidos
+    intento fallido 1 -> HTTP 401
+    intento fallido 2 -> HTTP 401
+    intento fallido 3 -> HTTP 401
+    intento fallido 4 -> HTTP 401
+    intento fallido 5 -> HTTP 401
+    POST /login -> HTTP 401 {"error":"usuario o contraseña incorrectos"}
+  OK     con la cuenta bloqueada se rechaza incluso la contraseña correcta (HTTP 401)
+  OK     el rechazo por bloqueo es igual al de una contraseña errónea (no revela el bloqueo)
+  OK     el bloqueo quedó en el registro de FastAPI (account_locked, 900 s)
+  OK     el bloqueo de una cuenta no afecta a las demás (HTTP 200)
+  >> RESULTADO PS-03: APROBADA (4 comprobaciones correctas, 0 con falla)
+
+=== PS-04  Recurso protegido sin sesión válida (sin token, alterado y falsificado)
+    GET /rooms -> HTTP 401 {"error":"la sesión no es válida o ya venció, inicia sesión de nuevo"}
+  OK     sin token (HTTP 401)
+    GET /rooms -> HTTP 401 {"error":"la sesión no es válida o ya venció, inicia sesión de nuevo"}
+  OK     token inventado (HTTP 401)
+    GET /rooms -> HTTP 401 {"error":"la sesión no es válida o ya venció, inicia sesión de nuevo"}
+  OK     token alterado (HTTP 401)
+    GET /rooms -> HTTP 401 {"error":"la sesión no es válida o ya venció, inicia sesión de nuevo"}
+  OK     token falsificado con rol admin (HTTP 401)
+  OK     el token falsificado tampoco permite borrar mensajes (HTTP 401)
+  >> RESULTADO PS-04: APROBADA (5 comprobaciones correctas, 0 con falla)
+
+=== PS-05  Acceso permitido a recursos autorizados
+    POST /rooms/general/messages -> HTTP 201 {"id":1,"from":"ariel","room":"general","text":"mensaje de validación 1","sent_at":"2026-12-07T23:18:24.501553213-05:00"}
+  OK     un miembro envía a su sala (HTTP 201)
+    GET /rooms/general/messages -> HTTP 200 {"messages":[{"id":1,"from":"ariel","room":"general","text":"mensaje de validación 1","sent_at":"2026-12-07T23:18:24.501553213-05:00"}]}
+  OK     otro miembro lee el historial de la misma sala (HTTP 200)
+  OK     envío de mensaje directo (HTTP 201)
+  OK     el destinatario lee el mensaje directo (HTTP 200)
+  OK     ver usuarios conectados (HTTP 200)
+    GET /admin/users -> HTTP 200 [{"username":"ariel","role":"user","active":true},{"username":"bloqueo","role":"user","active":true},{"username":"cesar","role":"admin","active":true},{"username":"jorge","role":"user","active":true},{"username":"lucia","role":"us
+  OK     el administrador lista usuarios en FastAPI (HTTP 200)
+  OK     el autor edita su propio mensaje (HTTP 200)
+  >> RESULTADO PS-05: APROBADA (7 comprobaciones correctas, 0 con falla)
+
+=== PS-06  Operaciones sin permiso: usuario común frente a funciones de administrador
+    POST /admin/users -> HTTP 403 {"detail":"You do not have permission to do this."}
+  OK     crear cuentas, siendo usuario común (HTTP 403)
+    GET /admin/stats -> HTTP 403 {"detail":"You do not have permission to do this."}
+  OK     ver estadísticas, siendo usuario común (HTTP 403)
+  OK     ver sesiones activas, siendo usuario común (HTTP 403)
+    GET /admin/stats -> HTTP 200 {"users":7,"admins":1,"active_sessions":4}
+  OK     el administrador sí puede ver estadísticas (HTTP 200)
+    PUT /messages/1 -> HTTP 403 {"error":"solo el autor del mensaje puede modificarlo (o un administrador, para borrarlo)"}
+  OK     editar un mensaje ajeno (HTTP 403)
+    DELETE /messages/1 -> HTTP 403 {"error":"solo el autor del mensaje puede modificarlo (o un administrador, para borrarlo)"}
+  OK     borrar un mensaje ajeno siendo usuario común (HTTP 403)
+    DELETE /messages/1 -> HTTP 204 
+  OK     el administrador sí borra un mensaje ajeno (HTTP 204)
+  OK     el borrado ajeno denegado quedó en el registro del servidor de chat (usuario, origen, 403)
+  OK     el intento del usuario común quedó en el registro de FastAPI (access_denied)
+  >> RESULTADO PS-06: APROBADA (9 comprobaciones correctas, 0 con falla)
+
+=== PS-07  Acceso a una sala de la que no se es miembro
+    GET /rooms/proyectos/messages -> HTTP 403 {"error":"no eres miembro de esa sala"}
+  OK     leer el historial de una sala ajena (HTTP 403)
+  OK     escribir en una sala ajena (HTTP 403)
+  OK     el acceso denegado a la sala quedó en el registro del servidor de chat (usuario, origen, 403)
+  OK     los mensajes directos son solo del par de personas (jorge consulta los suyos con cesar) (HTTP 200)
+  OK     esa consulta no incluye mensajes de otras conversaciones
+  OK     un miembro de esa sala sí puede leerla (HTTP 200)
+  >> RESULTADO PS-07: APROBADA (6 comprobaciones correctas, 0 con falla)
+
+=== PS-15  Solicitudes con información incorrecta o incompleta
+    POST /rooms/general/messages -> HTTP 400 {"error":"el mensaje está vacío"}
+  OK     mensaje vacío (HTTP 400)
+  OK     mensaje de 1001 caracteres (HTTP 400)
+    POST /rooms/general/messages -> HTTP 400 {"error":"solicitud inválida: el cuerpo no es un JSON válido"}
+  OK     JSON mal formado (HTTP 400)
+  OK     campo desconocido en el cuerpo (HTTP 400)
+  OK     cuerpo de 20 KB (supera el límite) (HTTP 400)
+  OK     identificador no numérico (HTTP 400)
+  OK     mensaje inexistente (HTTP 404)
+  OK     sala inexistente (HTTP 404)
+  OK     mensaje directo a uno mismo (HTTP 400)
+  OK     método HTTP no permitido (HTTP 405)
+    POST /admin/users -> HTTP 422 {"detail":"Password must have at least 12 characters."}
+  OK     FastAPI rechaza una contraseña corta (HTTP 422)
+    POST /admin/users -> HTTP 422 {"detail":"Password is in the list of commonly used passwords."}
+  OK     FastAPI rechaza una contraseña común (HTTP 422)
+  >> RESULTADO PS-15: APROBADA (12 comprobaciones correctas, 0 con falla)
+
+=== PS-08  Cierre de sesión: el token cerrado deja de servir
+  OK     antes de cerrar sesión el token sirve (HTTP 200)
+    POST /logout -> HTTP 200 {"info":"sesión cerrada"}
+  OK     cierre de sesión (HTTP 200)
+    GET /rooms -> HTTP 401 {"error":"la sesión no es válida o ya venció, inicia sesión de nuevo"}
+  OK     el token cerrado se rechaza en el servidor de chat (HTTP 401)
+  OK     FastAPI también lo rechaza (HTTP 401)
+  >> RESULTADO PS-08: APROBADA (4 comprobaciones correctas, 0 con falla)
+
+=== PS-19  Revocación de una sesión viva por el administrador
+  OK     la sesión de jorge está viva (HTTP 200)
+    sesiones de jorge revocadas por el administrador: 2
+    GET /rooms -> HTTP 401 {"error":"la sesión no es válida o ya venció, inicia sesión de nuevo"}
+  OK     el servidor de chat rechaza la sesión revocada de inmediato (HTTP 401)
+  OK     los tokens anteriores de la misma cuenta también quedaron revocados (HTTP 401)
+  OK     la cuenta no está bloqueada: puede abrir una sesión nueva (HTTP 200)
+  >> RESULTADO PS-19: APROBADA (4 comprobaciones correctas, 0 con falla)
+
+=== PS-18  Cuenta desactivada
+    POST /login -> HTTP 403 {"error":"la cuenta está desactivada"}
+  OK     cuenta desactivada en el directorio del chat no entra (HTTP 403)
+    POST /login -> HTTP 404 {"error":"el usuario no existe"}
+  OK     una cuenta que existe en FastAPI pero no en el directorio del chat no entra (HTTP 404)
+    POST /admin/users/ariel/active -> HTTP 200 {"username":"ariel","active":false}
+  OK     el administrador desactiva la cuenta (HTTP 200)
+  OK     su token deja de servir en el servidor de chat (HTTP 401)
+  OK     ya no puede iniciar sesión (HTTP 401)
+  >> RESULTADO PS-18: APROBADA (5 comprobaciones correctas, 0 con falla)
+
+=== PS-20  El endpoint de validación solo responde al servidor de chat
+    GET /auth/validate -> HTTP 200 {"username":"ariel","role":"user"}
+  FALLA  diseño de la Fase 2: un cliente que no es el servidor de chat debería ser rechazado (esperado 403, obtenido 200)
+  OK     sin token se rechaza (HTTP 401)
+  >> RESULTADO PS-20: PARCIAL (1 comprobaciones correctas, 1 con falla)
+
+=== PS-09  Protección de las contraseñas almacenadas
+    ariel      $argon2id$v=19$m=65536,t=3,p=4$yw1xOIdlhqET6...
+    bloqueo    $argon2id$v=19$m=65536,t=3,p=4$OkZAiM7kjk+8r...
+    cesar      $argon2id$v=19$m=65536,t=3,p=4$+QlhK7ObjU8pW...
+    jorge      $argon2id$v=19$m=65536,t=3,p=4$xYF+vHMfZH/5G...
+    lucia      $argon2id$v=19$m=65536,t=3,p=4$WHk149ek/+aBP...
+    prueba_a   $argon2id$v=19$m=65536,t=3,p=4$Yj1xzBXzkMle0...
+    prueba_b   $argon2id$v=19$m=65536,t=3,p=4$JgWtenX6Za4nh...
+  OK     todas las filas empiezan con $argon2id$ (ninguna contraseña legible)
+  OK     prueba_a y prueba_b comparten contraseña pero tienen hashes distintos (sal única)
+  OK     ninguna de las 4 contraseñas de demostración aparece en la base ni en los registros (se buscó en los bytes de los archivos)
+    permisos: -rw-r--r-- auth.db
+    permisos: -rw------- security.log
+  >> RESULTADO PS-09: APROBADA (3 comprobaciones correctas, 0 con falla)
+
+=== PS-14  Cifrado en reposo del historial de mensajes
+    primera línea de messages.jsonl:
+      {"id":2,"from":"ariel","to":"jorge","text":"mensaje directo de validación","sent_at":"2026-12-07T23:18:24.536560243-05:00"}
+  FALLA  el texto de los mensajes NO se puede leer en el archivo sin la clave (requisito RF-SEC-08)
+    permisos de messages.jsonl: 600 (medida complementaria, no cifra el contenido)
+  >> RESULTADO PS-14: FALLIDA (0 comprobaciones correctas, 1 con falla)
+
+=== PS-10  Protección de las comunicaciones
+WARNING:  Invalid HTTP request received.
+    openssl -tls1_2: New, TLSv1.2, Cipher is ECDHE-RSA-AES256-GCM-SHA384
+  OK     FastAPI negocia tls1_2
+WARNING:  Invalid HTTP request received.
+    openssl -tls1_3: New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384
+  OK     FastAPI negocia tls1_3
+  OK     FastAPI no responde HTTP en claro en el puerto TLS
+    --- lo que ve quien captura el tráfico ---
+    puerto 18443: 11474 bytes capturados
+    puerto 18080: 2903 bytes capturados
+    puerto 19090: 982 bytes capturados
+    puerto 18000: 4759 bytes capturados
+    extracto del puerto 18080 (chat, HTTP):
+      POST /login HTTP/1.1
+      {"username":"jorge","password":"<demostración>"}HTTP/1.1 200 OK
+      POST /login HTTP/1.1
+      {"username":"ariel","password":"<demostración>"}HTTP/1.1 200 OK
+    extracto del puerto 19090 (canal TCP en vivo):
+      {"cmd":"subscribe","token":"<enmascarado>"}
+      {"cmd":"subscribe","token":"<enmascarado>"}
+  OK     FastAPI con TLS: la captura no muestra la contraseña ni el cuerpo del login
+  FALLA  chat HTTP: la captura NO muestra credenciales (requisito RF-SEC-06)
+  FALLA  chat HTTP: la captura NO muestra el token de sesión
+  FALLA  canal TCP en vivo: la captura NO muestra el texto de los mensajes
+  FALLA  enlace Go a FastAPI: la captura NO muestra la contraseña
+  >> RESULTADO PS-10: PARCIAL (4 comprobaciones correctas, 4 con falla)
+
+=== PS-17  Secretos fuera del repositorio y arranque seguro
+  OK     no hay archivos .env, .db ni .log dentro del repositorio
+  OK     no hay claves privadas ni tokens JWT escritos en los archivos
+  OK     AUTH_SECRET_KEY no tiene un valor escrito en el repositorio
+  OK     .gitignore excluye .env, *.db y *.log
+    arranque sin AUTH_SECRET_KEY: código de salida 1, mensaje: RuntimeError: AUTH_SECRET_KEY is missing or too short (min. 32 characters). Set it in the environment; it must
+  OK     el servicio se niega a arrancar sin el secreto de firma
+  >> RESULTADO PS-17: APROBADA (5 comprobaciones correctas, 0 con falla)
+
+=== PS-16  Servicio de autenticación no disponible
+    POST /login -> HTTP 503 {"error":"el servicio de autenticación no está disponible, intenta más tarde"}
+  OK     login con FastAPI caído da un error controlado (HTTP 503)
+    GET /rooms -> HTTP 503 {"error":"el servicio de autenticación no está disponible, intenta más tarde"}
+  OK     un recurso protegido no se concede si no se puede validar el token (HTTP 503)
+  OK     el error no revela direcciones ni detalles internos
+  OK     el servidor de chat sigue vivo (HTTP 200)
+  >> RESULTADO PS-16: APROBADA (4 comprobaciones correctas, 0 con falla)
+
+=== PS-13  Registro de eventos de seguridad
+    registro de FastAPI (eventos seleccionados):
+      {"ts": "2026-12-08T04:18:21+00:00", "event": "login_success", "user": "cesar", "origin": "127.0.0.1", "result": "allowed"}
+      {"ts": "2026-12-08T04:18:22+00:00", "event": "login_success", "user": "ariel", "origin": "127.0.0.1", "result": "allowed"}
+      {"ts": "2026-12-08T04:18:22+00:00", "event": "login_success", "user": "jorge", "origin": "127.0.0.1", "result": "allowed"}
+      {"ts": "2026-12-08T04:18:23+00:00", "event": "login_success", "user": "cesar", "origin": "127.0.0.1", "result": "allowed"}
+      {"ts": "2026-12-08T04:18:23+00:00", "event": "login_failure", "user": "ariel", "origin": "127.0.0.1", "result": "denied", "reason": "bad_password"}
+      {"ts": "2026-12-08T04:18:23+00:00", "event": "login_failure", "user": "fantasma", "origin": "127.0.0.1", "result": "denied", "reason": "unknown_user"}
+      {"ts": "2026-12-08T04:18:23+00:00", "event": "login_failure", "user": "bloqueo", "origin": "127.0.0.1", "result": "denied", "reason": "bad_password"}
+      {"ts": "2026-12-08T04:18:24+00:00", "event": "account_locked", "user": "bloqueo", "origin": "127.0.0.1", "result": "denied", "lock_seconds": 900}
+      {"ts": "2026-12-08T04:18:24+00:00", "event": "login_failure", "user": "bloqueo", "origin": "127.0.0.1", "result": "denied", "reason": "bad_password"}
+    registro del servidor de chat (login correcto, rechazos 401 y accesos denegados 403):
+      2026/12/07 23:18:22 evento="login" usuario="ariel" origen=127.0.0.1 resultado=ok
+      2026/12/07 23:18:22 evento="login" usuario="jorge" origen=127.0.0.1 resultado=ok
+      2026/12/07 23:18:23 evento="POST /login" usuario="ariel" origen=127.0.0.1 resultado=rechazado detalle="401: usuario o contraseña incorrectos"
+      2026/12/07 23:18:23 evento="POST /login" usuario="fantasma" origen=127.0.0.1 resultado=rechazado detalle="401: usuario o contraseña incorrectos"
+      2026/12/07 23:18:24 evento="PUT /messages/1" usuario="jorge" origen=127.0.0.1 resultado=rechazado detalle="403: solo el autor del mensaje puede modificarlo (o un administrador
+      2026/12/07 23:18:24 evento="DELETE /messages/1" usuario="jorge" origen=127.0.0.1 resultado=rechazado detalle="403: solo el autor del mensaje puede modificarlo (o un administra
+      2026/12/07 23:18:24 evento="GET /rooms/proyectos/messages" usuario="jorge" origen=127.0.0.1 resultado=rechazado detalle="403: no eres miembro de esa sala"
+  OK     cada línea del registro de FastAPI tiene fecha, usuario, origen y resultado
+  OK     el registro de FastAPI incluye revocación de sesión, desactivación de cuenta, token rechazado y acceso denegado
+  OK     el registro de FastAPI tiene permisos 0600
+  OK     el registro del servidor de chat tiene líneas con usuario y resultado
+  OK     ninguno de los 8 valores sensibles buscados (4 contraseñas, 2 tokens, 2 textos de mensajes) aparece en los registros
+  >> RESULTADO PS-13: APROBADA (5 comprobaciones correctas, 0 con falla)
+
+=== Pruebas automáticas de apoyo (reloj simulado para vencimientos)
+tests/test_phase3.py::test_ps01_valid_login_issues_token_and_logs PASSED
+tests/test_phase3.py::test_ps02_wrong_password_and_unknown_user_look_identical PASSED
+tests/test_phase3.py::test_ps03_five_failures_lock_account_for_15_minutes PASSED
+tests/test_phase3.py::test_ps03b_a_good_login_resets_the_failure_counter PASSED
+tests/test_phase3.py::test_ps04_protected_resource_rejects_missing_tampered_and_expired_tokens PASSED
+tests/test_phase3.py::test_ps04b_forged_admin_token_signed_with_another_key_is_rejected PASSED
+tests/test_phase3.py::test_ps08_logout_revokes_token_and_idle_session_expires PASSED
+tests/test_phase3.py::test_ps08b_admin_can_revoke_a_live_session PASSED
+tests/test_phase3.py::test_disabling_a_user_kills_their_sessions PASSED
+tests/test_phase3.py::test_ps05_admin_can_list_users_and_see_stats PASSED
+tests/test_phase3.py::test_ps06_regular_user_is_denied_admin_functions_and_it_is_logged PASSED
+tests/test_phase3.py::test_ps09_only_argon2id_hashes_are_stored_and_they_differ PASSED
+tests/test_phase3.py::test_password_policy_rejects_short_common_and_username_passwords PASSED
+tests/test_phase3.py::test_duplicate_username_is_rejected PASSED
+tests/test_phase3.py::test_hash_verification_unit PASSED
+tests/test_phase3.py::test_ps13_log_has_date_user_origin_result_and_no_secrets PASSED
+tests/test_phase3.py::test_service_refuses_to_start_without_a_secret PASSED
+============================= 17 passed in 12.97s ==============================
+ok  	github.com/Cxrnvy/chat-empresarial-go-fastapi/app-go/internal/authclient	(cached)
+ok  	github.com/Cxrnvy/chat-empresarial-go-fastapi/app-go/internal/client	(cached)
+ok  	github.com/Cxrnvy/chat-empresarial-go-fastapi/app-go/internal/httpapi	(cached)
+ok  	github.com/Cxrnvy/chat-empresarial-go-fastapi/app-go/internal/models	(cached)
+ok  	github.com/Cxrnvy/chat-empresarial-go-fastapi/app-go/internal/services	(cached)
+ok  	github.com/Cxrnvy/chat-empresarial-go-fastapi/app-go/internal/storage	(cached)
+
+=== RESUMEN
+ID      ESTADO     OK   FALLA PRUEBA
+PS-01   APROBADA   6    0    Inicio de sesión con credenciales válidas
+PS-02   APROBADA   5    0    Inicio de sesión con credenciales inválidas
+PS-03   APROBADA   4    0    Bloqueo de la cuenta tras 5 intentos fallidos
+PS-04   APROBADA   5    0    Recurso protegido sin sesión válida (sin token, alterado y falsificado)
+PS-05   APROBADA   7    0    Acceso permitido a recursos autorizados
+PS-06   APROBADA   9    0    Operaciones sin permiso: usuario común frente a funciones de administrador
+PS-07   APROBADA   6    0    Acceso a una sala de la que no se es miembro
+PS-15   APROBADA   12   0    Solicitudes con información incorrecta o incompleta
+PS-08   APROBADA   4    0    Cierre de sesión: el token cerrado deja de servir
+PS-19   APROBADA   4    0    Revocación de una sesión viva por el administrador
+PS-18   APROBADA   5    0    Cuenta desactivada
+PS-20   PARCIAL    1    1    El endpoint de validación solo responde al servidor de chat
+PS-09   APROBADA   3    0    Protección de las contraseñas almacenadas
+PS-14   FALLIDA    0    1    Cifrado en reposo del historial de mensajes
+PS-10   PARCIAL    4    4    Protección de las comunicaciones
+PS-17   APROBADA   5    0    Secretos fuera del repositorio y arranque seguro
+PS-16   APROBADA   4    0    Servicio de autenticación no disponible
+PS-13   APROBADA   5    0    Registro de eventos de seguridad
+PS-11  NO EJECUTADA  Escaneo de puertos y segmentación (requiere el firewall de Redes)
+PS-12  NO EJECUTADA  Administración por SSH solo desde la VLAN 99 (requiere los equipos de red)
