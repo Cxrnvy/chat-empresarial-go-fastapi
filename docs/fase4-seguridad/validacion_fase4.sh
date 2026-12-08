@@ -26,6 +26,7 @@ trap cleanup EXIT
 inicio() { T_OK=0; T_BAD=0; T_ID="$1"; T_NOM="$2"; printf '\n=== %s  %s\n' "$1" "$2"; }
 fin() {
   local est; if [ $T_BAD -eq 0 ] && [ $T_OK -gt 0 ]; then est=APROBADA; elif [ $T_OK -eq 0 ]; then est=FALLIDA; else est=PARCIAL; fi
+  if [ "$T_ID" = "PS-10" ] && [ "${SNIFF_OK:-1}" -eq 0 ] && [ "$est" = APROBADA ]; then est="PARCIAL(sin captura)"; fi
   printf '  >> RESULTADO %s: %s (%s comprobaciones correctas, %s con falla)\n' "$T_ID" "$est" "$T_OK" "$T_BAD"
   RESUMEN+=("$T_ID|$est|$T_NOM|$T_OK|$T_BAD")
 }
