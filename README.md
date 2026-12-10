@@ -116,8 +116,8 @@ Limitaciones conocidas, documentadas en el informe de la Fase 4:
 | Integrante | Usuario de GitHub |
 |---|---|
 | Cesar Arciniegas | Cxrnvy |
-| Ariel Guerrero | [COMPLETAR] |
-| Jorge Aguilar | [COMPLETAR] |
+| Ariel Guerrero | Arialejo01 |
+| Jorge Aguilar | jeaguilarg007-lang |
 
 Cada integrante trabaja su parte en su propio equipo y los archivos se suben desde la cuenta de Cesar (detalle en `docs/REPARTO_RESPONSABILIDADES.md`). Los mensajes usan un prefijo (`feat:`, `fix:`, `docs:`, `test:`, `chore:`) y antes de subir cambios se hace `git pull --rebase`.
 
