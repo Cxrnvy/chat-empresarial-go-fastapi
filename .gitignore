@@ -35,3 +35,6 @@ venv/
 .venv/
 __pycache__/
 .pytest_cache/
+
+# respaldos de las Raspberry Pi (contienen claves)
+*.tar.gz

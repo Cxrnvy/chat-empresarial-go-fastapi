@@ -153,3 +153,32 @@ La demostración crea una base de datos temporal, usa contraseñas de ejemplo qu
 ## Créditos, licencia y uso de IA
 
 Trabajo grupal de Cesar Arciniegas, Ariel Guerrero y Jorge Aguilar. Licencia MIT (archivo `LICENSE` en la raíz). Usamos Claude (Anthropic) como apoyo para programar, probar y redactar; la declaración completa está en `docs/DECLARACION_IA.md`. No se usó ninguna librería de terceros en Go.
+
+## Ejecución sobre la red de las dos sedes
+
+Para la entrega final probamos el chat sobre la infraestructura compartida del curso (Raspberry Pi con OpenWrt y switches Cisco), no solo en una máquina. El servidor va en la VLAN 20 de la Sede A y los clientes en la VLAN 10 de cada sede. Las direcciones de abajo son las del plan del curso; reemplaza `IP_SERVIDOR` por la IP fija de la laptop servidor (por ejemplo `10.10.20.2`).
+
+**Servidor (laptop en la VLAN 20, Sede A)**
+
+```bash
+# terminal 1: autenticación (escucha solo en esta máquina; los clientes no la usan directo)
+cd auth-service && source .venv/bin/activate
+export AUTH_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
+uvicorn app.server:app --host 127.0.0.1 --port 8000
+
+# terminal 2: servidor de chat, escuchando en todas las interfaces
+cd app-go
+go run ./cmd/server -http 0.0.0.0:8080 -push 0.0.0.0:9090 -auth-url http://127.0.0.1:8000
+```
+
+**Cliente (laptop en la VLAN 10 de cualquiera de las sedes)**
+
+```bash
+cd app-go
+export CHAT_PASSWORD='...'            # la contraseña de la cuenta, nunca por parámetro
+go run ./cmd/client -server http://IP_SERVIDOR:8080 -push IP_SERVIDOR:9090 -user ariel
+```
+
+El firewall del curso solo deja pasar TCP 8080 y 8000. El canal en vivo usa el 9090, así que hay que agregarlo al firewall de R1 y de R2 con la Parte 7 del bloc de notas del curso (`PUERTOS="8080 8000 9090"`). Sin eso, el login funciona pero los mensajes en vivo no llegan. En la laptop servidor también hay que abrir 8080 y 9090 en su firewall local.
+
+Los resultados de las pruebas de red están en `network/tests/`.
