@@ -38,3 +38,7 @@ __pycache__/
 
 # respaldos de las Raspberry Pi (contienen claves)
 *.tar.gz
+
+# SQLite en modo WAL
+*.db-wal
+*.db-shm
