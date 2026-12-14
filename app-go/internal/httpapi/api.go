@@ -5,9 +5,11 @@ package httpapi
 
 import (
 	"context"
+	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
 	"net/http"
 	"strconv"
@@ -20,6 +22,12 @@ import (
 )
 
 const maxBodyBytes = 8 * 1024 // un mensaje de 1000 caracteres cabe de sobra
+
+// web guarda la interfaz gráfica (una sola página HTML) dentro del propio binario del servidor,
+// así se abre en el navegador con la misma dirección y puerto de la API.
+//
+//go:embed web
+var webFiles embed.FS
 
 // TokenAuth es lo que la API necesita del servicio de autenticación. Es una interfaz porque así
 // las pruebas pueden usar un servicio falso, y porque el servidor no debería depender de cómo se
@@ -69,6 +77,17 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("POST /direct/{user}/messages", a.protected(a.sendDirect))
 	mux.HandleFunc("PUT /messages/{id}", a.protected(a.editMessage))
 	mux.HandleFunc("DELETE /messages/{id}", a.protected(a.deleteMessage))
+	// Interfaz gráfica: cualquier otra ruta GET devuelve la página. No lleva datos de nadie; los datos
+	// se piden a la API con el token de quien inició sesión.
+	if site, err := fs.Sub(webFiles, "web"); err == nil {
+		files := http.FileServer(http.FS(site))
+		mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'")
+			files.ServeHTTP(w, r)
+		})
+	}
 	return mux
 }
 

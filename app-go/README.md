@@ -182,3 +182,13 @@ go run ./cmd/client -server http://IP_SERVIDOR:8080 -push IP_SERVIDOR:9090 -user
 El firewall del curso solo deja pasar TCP 8080 y 8000. El canal en vivo usa el 9090, así que hay que agregarlo al firewall de R1 y de R2 con la Parte 7 del bloc de notas del curso (`PUERTOS="8080 8000 9090"`). Sin eso, el login funciona pero los mensajes en vivo no llegan. En la laptop servidor también hay que abrir 8080 y 9090 en su firewall local.
 
 Los resultados de las pruebas de red están en `network/tests/`.
+
+## Interfaz gráfica (navegador)
+
+El servidor también sirve una interfaz web en la misma dirección de la API. No hay que instalar nada más.
+
+1. Levanta FastAPI y el servidor Go como siempre.
+2. Abre en el navegador `http://IP_DEL_SERVIDOR:8080/` (en la misma laptop, `http://127.0.0.1:8080/`).
+3. Inicia sesión con una cuenta del chat (`cesar`, `ariel` o `jorge`), elige una sala o a una persona conectada y escribe.
+
+La interfaz usa la misma API HTTP que el cliente de consola (mismo token, mismas reglas de salas y permisos) y revisa los mensajes nuevos cada 1,5 segundos. El canal TCP de tiempo real (puerto 9090) lo sigue usando el cliente de consola. La contraseña se escribe oculta y el token queda solo en memoria. El archivo está en `internal/httpapi/web/index.html` y se incluye dentro del binario del servidor.

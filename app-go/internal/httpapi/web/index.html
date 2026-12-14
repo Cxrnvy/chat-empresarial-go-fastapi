@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat empresarial</title>
+<style>
+  :root { --granate:#7a1236; --oro:#c9a227; --fondo:#f3f1ee; --texto:#1f1f23; --gris:#6b6b73; --borde:#dedbd6; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, "Segoe UI", Roboto, sans-serif; background:var(--fondo); color:var(--texto); height:100vh; }
+  button { font:inherit; cursor:pointer; }
+  .oculto { display:none !important; }
+
+  /* inicio de sesión */
+  #login { height:100%; display:flex; align-items:center; justify-content:center; }
+  .tarjeta { background:#fff; border:1px solid var(--borde); border-radius:14px; padding:32px; width:340px; box-shadow:0 8px 30px rgba(0,0,0,.08); }
+  .tarjeta h1 { margin:0 0 4px; font-size:22px; color:var(--granate); }
+  .tarjeta p { margin:0 0 20px; color:var(--gris); font-size:14px; }
+  label { display:block; font-size:13px; margin:12px 0 4px; color:var(--gris); }
+  input[type=text], input[type=password] { width:100%; padding:10px 12px; border:1px solid var(--borde); border-radius:8px; font:inherit; }
+  input:focus { outline:2px solid var(--oro); border-color:transparent; }
+  .primario { width:100%; margin-top:18px; padding:11px; background:var(--granate); color:#fff; border:0; border-radius:8px; font-weight:600; }
+  .primario:hover { filter:brightness(1.1); }
+  #error { margin-top:12px; color:#b00020; font-size:14px; min-height:18px; }
+
+  /* chat */
+  #app { height:100%; display:grid; grid-template-columns:260px 1fr; }
+  aside { background:var(--granate); color:#fff; display:flex; flex-direction:column; padding:16px; overflow:auto; }
+  aside h2 { font-size:12px; letter-spacing:.08em; text-transform:uppercase; opacity:.7; margin:18px 0 6px; }
+  .yo { display:flex; align-items:center; gap:10px; }
+  .avatar { width:36px; height:36px; border-radius:50%; background:var(--oro); color:#3a2a00; display:flex; align-items:center; justify-content:center; font-weight:700; flex:none; }
+  .yo small { display:block; opacity:.75; }
+  .item { display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:8px; cursor:pointer; border:0; background:none; color:#fff; width:100%; text-align:left; }
+  .item:hover { background:rgba(255,255,255,.12); }
+  .item.activo { background:rgba(255,255,255,.22); font-weight:600; }
+  .punto { width:9px; height:9px; border-radius:50%; background:#58d68d; flex:none; }
+  .candado { opacity:.6; font-size:12px; margin-left:auto; }
+  #salir { margin-top:auto; background:rgba(255,255,255,.15); color:#fff; border:0; padding:9px; border-radius:8px; }
+  #salir:hover { background:rgba(255,255,255,.28); }
+
+  main { display:flex; flex-direction:column; min-width:0; height:100%; }
+  header { padding:14px 20px; background:#fff; border-bottom:1px solid var(--borde); display:flex; align-items:center; justify-content:space-between; }
+  header h3 { margin:0; font-size:17px; }
+  #estado { font-size:12px; color:var(--gris); display:flex; align-items:center; gap:6px; }
+  #estado i { width:8px; height:8px; border-radius:50%; background:#58d68d; display:inline-block; }
+  #estado.mal i { background:#e74c3c; }
+  #mensajes { flex:1; overflow:auto; padding:18px 20px; display:flex; flex-direction:column; gap:10px; }
+  .vacio { margin:auto; color:var(--gris); }
+  .msg { max-width:70%; align-self:flex-start; }
+  .msg .cuerpo { background:#fff; border:1px solid var(--borde); padding:9px 13px; border-radius:4px 14px 14px 14px; white-space:pre-wrap; word-wrap:break-word; }
+  .msg .meta { font-size:12px; color:var(--gris); margin:0 4px 3px; }
+  .msg.mio { align-self:flex-end; }
+  .msg.mio .meta { text-align:right; }
+  .msg.mio .cuerpo { background:var(--granate); color:#fff; border-color:var(--granate); border-radius:14px 4px 14px 14px; }
+  .msg .borrar { background:none; border:0; color:var(--gris); font-size:12px; margin-left:8px; padding:0; visibility:hidden; }
+  .msg:hover .borrar { visibility:visible; }
+  .msg .borrar:hover { color:#b00020; }
+  form#envio { display:flex; gap:10px; padding:14px 20px; background:#fff; border-top:1px solid var(--borde); }
+  form#envio input { flex:1; }
+  form#envio button { padding:0 22px; background:var(--oro); border:0; border-radius:8px; font-weight:700; color:#3a2a00; }
+  #aviso { padding:6px 20px; font-size:13px; color:#b00020; background:#fdecea; }
+  @media (max-width:700px) { #app { grid-template-columns:1fr; grid-template-rows:auto 1fr; } aside { max-height:38vh; } }
+</style>
+</head>
+<body>
+
+<section id="login">
+  <form class="tarjeta" id="formLogin" autocomplete="off">
+    <h1>Chat empresarial</h1>
+    <p>Inicia sesión con tu cuenta del chat.</p>
+    <label for="usuario">Usuario</label>
+    <input type="text" id="usuario" autocapitalize="none" required>
+    <label for="clave">Contraseña</label>
+    <input type="password" id="clave" required>
+    <button class="primario" type="submit">Entrar</button>
+    <div id="error" role="alert"></div>
+  </form>
+</section>
+
+<div id="app" class="oculto">
+  <aside>
+    <div class="yo"><div class="avatar" id="avatar"></div><div><strong id="miNombre"></strong><small id="miRol"></small></div></div>
+    <h2>Salas</h2>
+    <div id="listaSalas"></div>
+    <h2>Conectados ahora</h2>
+    <div id="listaUsuarios"></div>
+    <button id="salir">Cerrar sesión</button>
+  </aside>
+  <main>
+    <header><h3 id="titulo"></h3><div id="estado"><i></i><span>conectado</span></div></header>
+    <div id="aviso" class="oculto"></div>
+    <div id="mensajes"></div>
+    <form id="envio" autocomplete="off">
+      <input type="text" id="texto" placeholder="Escribe un mensaje" maxlength="1000">
+      <button type="submit">Enviar</button>
+    </form>
+  </main>
+</div>
+
+<script>
+"use strict";
+// El token vive solo en memoria: si se recarga la página hay que volver a iniciar sesión.
+let token = null, yo = null, rol = null;
+let actual = null;            // {tipo:"sala"|"directo", nombre:"general"}
+let ultimaFirma = "";
+let temporizador = null;
+
+const $ = (id) => document.getElementById(id);
+
+async function api(metodo, ruta, cuerpo) {
+  const opciones = { method: metodo, headers: {} };
+  if (token) opciones.headers["Authorization"] = "Bearer " + token;
+  if (cuerpo !== undefined) { opciones.headers["Content-Type"] = "application/json"; opciones.body = JSON.stringify(cuerpo); }
+  const r = await fetch(ruta, opciones);
+  let datos = null;
+  try { datos = await r.json(); } catch (_) {}
+  if (!r.ok) {
+    if (r.status === 401 && token) { cerrarLocal("La sesión terminó. Inicia sesión de nuevo."); }
+    const e = new Error((datos && datos.error) || ("Error " + r.status));
+    e.status = r.status; throw e;
+  }
+  return datos;
+}
+
+/* ---------- inicio y cierre de sesión ---------- */
+$("formLogin").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  $("error").textContent = "";
+  try {
+    const d = await api("POST", "/login", { username: $("usuario").value.trim(), password: $("clave").value });
+    token = d.token; yo = d.username; rol = d.role;
+    $("clave").value = "";
+    entrar();
+  } catch (e) { $("error").textContent = e.message; }
+});
+
+$("salir").addEventListener("click", async () => {
+  try { await api("POST", "/logout"); } catch (_) {}
+  cerrarLocal("");
+});
+
+function cerrarLocal(mensaje) {
+  clearInterval(temporizador); temporizador = null;
+  token = null; yo = null; rol = null; actual = null; ultimaFirma = "";
+  $("app").classList.add("oculto"); $("login").classList.remove("oculto");
+  $("error").textContent = mensaje || "";
+}
+
+async function entrar() {
+  $("login").classList.add("oculto"); $("app").classList.remove("oculto");
+  $("miNombre").textContent = yo;
+  $("miRol").textContent = rol === "admin" ? "Administrador" : "Usuario";
+  $("avatar").textContent = yo.charAt(0).toUpperCase();
+  await refrescarLaterales();
+  const salas = await api("GET", "/rooms");
+  const primera = salas.rooms.find((s) => s.member);
+  if (primera) abrir({ tipo: "sala", nombre: primera.name });
+  temporizador = setInterval(ciclo, 1500);
+}
+
+/* ---------- barra lateral ---------- */
+async function refrescarLaterales() {
+  try {
+    const [salas, quien] = await Promise.all([api("GET", "/rooms"), api("GET", "/who")]);
+    pintarSalas(salas.rooms);
+    pintarUsuarios(quien.users.filter((u) => u !== yo));
+    mostrarEstado(true);
+  } catch (e) { mostrarEstado(false); }
+}
+
+function boton(texto, extra, activo, alClick, punto) {
+  const b = document.createElement("button");
+  b.className = "item" + (activo ? " activo" : "");
+  if (punto) { const p = document.createElement("span"); p.className = "punto"; b.appendChild(p); }
+  const t = document.createElement("span"); t.textContent = texto; b.appendChild(t);
+  if (extra) { const x = document.createElement("span"); x.className = "candado"; x.textContent = extra; b.appendChild(x); }
+  b.addEventListener("click", alClick);
+  return b;
+}
+
+function pintarSalas(salas) {
+  const c = $("listaSalas"); c.replaceChildren();
+  salas.forEach((s) => {
+    const activo = actual && actual.tipo === "sala" && actual.nombre === s.name;
+    c.appendChild(boton("# " + s.name, s.member ? "" : "unirse", activo, () => elegirSala(s)));
+  });
+}
+
+function pintarUsuarios(usuarios) {
+  const c = $("listaUsuarios"); c.replaceChildren();
+  if (!usuarios.length) { const v = document.createElement("div"); v.style.opacity = ".7"; v.style.fontSize = "13px"; v.textContent = "Nadie más conectado"; c.appendChild(v); return; }
+  usuarios.forEach((u) => {
+    const activo = actual && actual.tipo === "directo" && actual.nombre === u;
+    c.appendChild(boton(u, "", activo, () => abrir({ tipo: "directo", nombre: u }), true));
+  });
+}
+
+async function elegirSala(s) {
+  if (!s.member) {
+    try { await api("POST", "/rooms/" + encodeURIComponent(s.name) + "/join"); } catch (e) { avisar(e.message); return; }
+  }
+  abrir({ tipo: "sala", nombre: s.name });
+}
+
+/* ---------- conversación ---------- */
+function rutaMensajes() {
+  const n = encodeURIComponent(actual.nombre);
+  return (actual.tipo === "sala" ? "/rooms/" + n : "/direct/" + n) + "/messages";
+}
+
+function abrir(conv) {
+  actual = conv; ultimaFirma = "";
+  $("titulo").textContent = conv.tipo === "sala" ? "# " + conv.nombre : "Mensaje directo con " + conv.nombre;
+  $("mensajes").replaceChildren();
+  avisar("");
+  $("texto").focus();
+  cargarMensajes(true);
+  refrescarLaterales();
+}
+
+async function cargarMensajes(forzar) {
+  if (!actual) return;
+  const convAlPedir = actual;
+  try {
+    const d = await api("GET", rutaMensajes() + "?limit=100");
+    if (convAlPedir !== actual) return;       // el usuario cambió de conversación mientras esperaba
+    const firma = d.messages.map((m) => m.id + ":" + (m.edited ? 1 : 0) + ":" + m.text.length).join("|");
+    if (!forzar && firma === ultimaFirma) { mostrarEstado(true); return; }
+    ultimaFirma = firma;
+    pintarMensajes(d.messages);
+    mostrarEstado(true);
+  } catch (e) { if (e.status !== 401) mostrarEstado(false); }
+}
+
+function pintarMensajes(lista) {
+  const c = $("mensajes");
+  const alFinal = c.scrollHeight - c.scrollTop - c.clientHeight < 80 || c.childElementCount === 0;
+  c.replaceChildren();
+  if (!lista.length) { const v = document.createElement("div"); v.className = "vacio"; v.textContent = "Aún no hay mensajes. Escribe el primero."; c.appendChild(v); return; }
+  lista.forEach((m) => {
+    const mio = m.from === yo;
+    const caja = document.createElement("div"); caja.className = "msg" + (mio ? " mio" : "");
+    const meta = document.createElement("div"); meta.className = "meta";
+    const hora = new Date(m.sent_at).toLocaleTimeString("es-EC", { hour: "2-digit", minute: "2-digit" });
+    meta.textContent = (mio ? "Tú" : m.from) + " · " + hora + (m.edited ? " · editado" : "");
+    if (mio || rol === "admin") {
+      const b = document.createElement("button"); b.className = "borrar"; b.textContent = "borrar"; b.title = "Borrar mensaje";
+      b.addEventListener("click", () => borrar(m.id));
+      meta.appendChild(b);
+    }
+    const cuerpo = document.createElement("div"); cuerpo.className = "cuerpo"; cuerpo.textContent = m.text;   // textContent: nunca se interpreta HTML
+    caja.append(meta, cuerpo); c.appendChild(caja);
+  });
+  if (alFinal) c.scrollTop = c.scrollHeight;
+}
+
+$("envio").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const texto = $("texto").value.trim();
+  if (!texto || !actual) return;
+  try {
+    await api("POST", rutaMensajes(), { text: texto });
+    $("texto").value = ""; avisar("");
+    ultimaFirma = ""; await cargarMensajes(true);
+    $("mensajes").scrollTop = $("mensajes").scrollHeight;
+  } catch (e) { avisar(e.message); }
+});
+
+async function borrar(id) {
+  try { await api("DELETE", "/messages/" + id); ultimaFirma = ""; cargarMensajes(true); } catch (e) { avisar(e.message); }
+}
+
+/* ---------- utilidades ---------- */
+let contador = 0;
+function ciclo() {
+  cargarMensajes(false);
+  if (++contador % 3 === 0) refrescarLaterales();   // cada ~4,5 s
+}
+function avisar(t) { const a = $("aviso"); a.textContent = t; a.classList.toggle("oculto", !t); }
+function mostrarEstado(ok) {
+  const e = $("estado"); e.classList.toggle("mal", !ok);
+  e.lastElementChild.textContent = ok ? "conectado" : "sin conexión con el servidor";
+}
+</script>
+</body>
+</html>

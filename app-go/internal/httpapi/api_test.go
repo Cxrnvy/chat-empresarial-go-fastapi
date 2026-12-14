@@ -433,3 +433,19 @@ func TestLogoutClosesTCPChannel(t *testing.T) {
 		t.Fatalf("el canal TCP debía cerrarse al hacer logout: %s", sc.Text())
 	}
 }
+
+// La interfaz gráfica se sirve en "/" sin pedir token, pero no abre ninguna ruta de la API ni
+// responde en rutas inexistentes.
+func TestWebInterface(t *testing.T) {
+	e := setup(t)
+
+	code, body := e.do(t, "GET", "/", "", nil)
+	expect(t, "la página de inicio se sirve", code, 200)
+	if !strings.Contains(body, "Chat empresarial") || !strings.Contains(body, "/login") {
+		t.Fatal("la página no parece la interfaz del chat")
+	}
+	code, _ = e.do(t, "GET", "/no-existe", "", nil)
+	expect(t, "una ruta inexistente sigue en 404", code, 404)
+	code, _ = e.do(t, "GET", "/rooms", "", nil)
+	expect(t, "la API sigue exigiendo token", code, 401)
+}
