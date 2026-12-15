@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"mime"
 	"net/http"
 	"strconv"
 	"strings"
@@ -28,6 +29,11 @@ const maxBodyBytes = 8 * 1024 // un mensaje de 1000 caracteres cabe de sobra
 //
 //go:embed web
 var webFiles embed.FS
+
+func init() {
+	// El navegador exige el tipo correcto para cargar la fuente con "nosniff".
+	_ = mime.AddExtensionType(".woff2", "font/woff2")
+}
 
 // TokenAuth es lo que la API necesita del servicio de autenticación. Es una interfaz porque así
 // las pruebas pueden usar un servicio falso, y porque el servidor no debería depender de cómo se
@@ -85,6 +91,17 @@ func (a *API) Handler() http.Handler {
 			w.Header().Set("Cache-Control", "no-store")
 			w.Header().Set("X-Content-Type-Options", "nosniff")
 			w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'")
+			files.ServeHTTP(w, r)
+		})
+		// Logo y fuentes de la interfaz, todo dentro del binario (no se pide nada a internet). Solo se
+		// sirven archivos concretos: una ruta que termina en "/" no lista la carpeta.
+		mux.HandleFunc("GET /assets/{file...}", func(w http.ResponseWriter, r *http.Request) {
+			if strings.HasSuffix(r.URL.Path, "/") {
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("Cache-Control", "public, max-age=3600")
+			w.Header().Set("X-Content-Type-Options", "nosniff")
 			files.ServeHTTP(w, r)
 		})
 	}

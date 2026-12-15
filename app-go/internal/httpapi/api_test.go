@@ -448,4 +448,14 @@ func TestWebInterface(t *testing.T) {
 	expect(t, "una ruta inexistente sigue en 404", code, 404)
 	code, _ = e.do(t, "GET", "/rooms", "", nil)
 	expect(t, "la API sigue exigiendo token", code, 401)
+
+	// Logo y fuentes se sirven desde el binario, pero la carpeta no se lista.
+	code, _ = e.do(t, "GET", "/assets/caj-mark.png", "", nil)
+	expect(t, "el logo se sirve", code, 200)
+	code, _ = e.do(t, "GET", "/assets/fonts/inter-latin-400-normal.woff2", "", nil)
+	expect(t, "las fuentes se sirven", code, 200)
+	code, _ = e.do(t, "GET", "/assets/", "", nil)
+	expect(t, "no se lista la carpeta de assets", code, 404)
+	code, _ = e.do(t, "GET", "/assets/no-existe.png", "", nil)
+	expect(t, "un asset inexistente da 404", code, 404)
 }

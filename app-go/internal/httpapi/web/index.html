@@ -3,99 +3,279 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chat empresarial</title>
+<meta name="theme-color" content="#1b242c">
+<title>Chat empresarial · CAJ Systems &amp; Consulting</title>
+<link rel="icon" type="image/png" href="/assets/caj-icon-64.png">
+<link rel="apple-touch-icon" href="/assets/caj-icon-180.png">
 <style>
-  :root { --granate:#7a1236; --oro:#c9a227; --fondo:#f3f1ee; --texto:#1f1f23; --gris:#6b6b73; --borde:#dedbd6; }
-  * { box-sizing: border-box; }
-  body { margin:0; font-family: system-ui, "Segoe UI", Roboto, sans-serif; background:var(--fondo); color:var(--texto); height:100vh; }
-  button { font:inherit; cursor:pointer; }
+  /* Fuentes locales: viajan dentro del binario, así que funcionan aunque la red no tenga salida a internet. */
+  @font-face { font-family:"Inter"; font-weight:400; font-display:swap; src:url("/assets/fonts/inter-latin-400-normal.woff2") format("woff2"); }
+  @font-face { font-family:"Inter"; font-weight:500; font-display:swap; src:url("/assets/fonts/inter-latin-500-normal.woff2") format("woff2"); }
+  @font-face { font-family:"Inter"; font-weight:600; font-display:swap; src:url("/assets/fonts/inter-latin-600-normal.woff2") format("woff2"); }
+  @font-face { font-family:"Cormorant Garamond"; font-weight:500; font-display:swap; src:url("/assets/fonts/cormorant-garamond-latin-500-normal.woff2") format("woff2"); }
+  @font-face { font-family:"Cormorant Garamond"; font-weight:600; font-display:swap; src:url("/assets/fonts/cormorant-garamond-latin-600-normal.woff2") format("woff2"); }
+  @font-face { font-family:"Cormorant Garamond"; font-weight:700; font-display:swap; src:url("/assets/fonts/cormorant-garamond-latin-700-normal.woff2") format("woff2"); }
+  @font-face { font-family:"Cormorant Garamond"; font-weight:500; font-style:italic; font-display:swap; src:url("/assets/fonts/cormorant-garamond-latin-500-italic.woff2") format("woff2"); }
+
+  :root {
+    --fondo:#1b242c; --panel:#222d36; --panel2:#2a3641; --panel3:#324050;
+    --linea:rgba(200,187,164,.14); --linea-fuerte:rgba(200,187,164,.28);
+    --oro:#c8bba4; --oro-claro:#e2d6c3; --oro-hondo:#afa087;
+    --texto:#ebe6dc; --apagado:#98a1a7; --ok:#86b99d; --mal:#de8f7e;
+    --serif:"Cormorant Garamond", Georgia, "Times New Roman", serif;
+    --sans:"Inter", system-ui, "Segoe UI", Roboto, sans-serif;
+    --suave:cubic-bezier(.22,.8,.3,1);
+  }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; font-family:var(--sans); font-size:15px; line-height:1.5; color:var(--texto); background:var(--fondo); -webkit-font-smoothing:antialiased; overflow:hidden; }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  input { font:inherit; color:inherit; }
   .oculto { display:none !important; }
+  .ico { display:inline-flex; width:18px; height:18px; }
+  .ico svg { width:100%; height:100%; stroke:currentColor; fill:none; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+  :focus-visible { outline:2px solid var(--oro); outline-offset:2px; }
+  ::selection { background:rgba(200,187,164,.35); }
+  ::-webkit-scrollbar { width:10px; } ::-webkit-scrollbar-thumb { background:var(--panel3); border-radius:10px; border:2px solid var(--fondo); } ::-webkit-scrollbar-track { background:transparent; }
 
-  /* inicio de sesión */
-  #login { height:100%; display:flex; align-items:center; justify-content:center; }
-  .tarjeta { background:#fff; border:1px solid var(--borde); border-radius:14px; padding:32px; width:340px; box-shadow:0 8px 30px rgba(0,0,0,.08); }
-  .tarjeta h1 { margin:0 0 4px; font-size:22px; color:var(--granate); }
-  .tarjeta p { margin:0 0 20px; color:var(--gris); font-size:14px; }
-  label { display:block; font-size:13px; margin:12px 0 4px; color:var(--gris); }
-  input[type=text], input[type=password] { width:100%; padding:10px 12px; border:1px solid var(--borde); border-radius:8px; font:inherit; }
-  input:focus { outline:2px solid var(--oro); border-color:transparent; }
-  .primario { width:100%; margin-top:18px; padding:11px; background:var(--granate); color:#fff; border:0; border-radius:8px; font-weight:600; }
-  .primario:hover { filter:brightness(1.1); }
-  #error { margin-top:12px; color:#b00020; font-size:14px; min-height:18px; }
+  /* ───────────── inicio de sesión ───────────── */
+  #login { position:fixed; inset:0; display:grid; grid-template-columns:1.15fr 1fr; background:var(--fondo); transition:opacity .45s var(--suave), transform .45s var(--suave); }
+  #login.saliendo { opacity:0; transform:scale(1.015); pointer-events:none; }
+  .marcaPanel { position:relative; overflow:hidden; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:48px;
+    background:radial-gradient(120% 90% at 20% 0%, #2c3944 0%, #212c35 45%, #19222a 100%); border-right:1px solid var(--linea); --mx:50%; --my:40%; }
+  .marcaPanel::before { content:""; position:absolute; inset:0; pointer-events:none;
+    background:radial-gradient(420px circle at var(--mx) var(--my), rgba(226,214,195,.10), transparent 60%); transition:background .2s; }
+  .marcaPanel::after { content:""; position:absolute; inset:-30%; pointer-events:none; opacity:.5;
+    background:radial-gradient(40% 30% at 30% 70%, rgba(200,187,164,.10), transparent 70%), radial-gradient(30% 30% at 75% 25%, rgba(134,185,157,.06), transparent 70%);
+    animation:deriva 22s ease-in-out infinite alternate; }
+  @keyframes deriva { from { transform:translate3d(-3%,2%,0) rotate(0deg); } to { transform:translate3d(4%,-3%,0) rotate(6deg); } }
+  .lineasFinas { position:absolute; inset:0; pointer-events:none; opacity:.5;
+    background:repeating-linear-gradient(90deg, transparent 0 119px, rgba(200,187,164,.05) 119px 120px); mask-image:linear-gradient(180deg, transparent, #000 30%, #000 70%, transparent); -webkit-mask-image:linear-gradient(180deg, transparent, #000 30%, #000 70%, transparent); }
+  .marca { position:relative; width:clamp(170px, 22vw, 270px); aspect-ratio:456/450; z-index:1; animation:aparece 1.1s var(--suave) both; transition:transform .25s ease-out; }
+  .marca img { width:100%; height:100%; display:block; filter:drop-shadow(0 14px 30px rgba(0,0,0,.35)); }
+  .marca::after { content:""; position:absolute; inset:0; pointer-events:none;
+    background:linear-gradient(105deg, transparent 38%, rgba(255,251,240,.85) 50%, transparent 62%) 130% 0/260% 100% no-repeat;
+    -webkit-mask:url("/assets/caj-mark.png") center/contain no-repeat; mask:url("/assets/caj-mark.png") center/contain no-repeat; animation:brillo 6.5s 1.4s ease-in-out infinite; mix-blend-mode:soft-light; }
+  @keyframes brillo { 0%, 55% { background-position:130% 0; } 100% { background-position:-30% 0; } }
+  @keyframes aparece { from { opacity:0; transform:translateY(14px) scale(.96); filter:blur(6px); } to { opacity:1; transform:none; filter:none; } }
+  .nombreMarca { position:relative; z-index:1; margin-top:30px; font-family:var(--serif); font-weight:500; font-size:clamp(34px,4vw,50px); color:var(--oro-claro); letter-spacing:.38em; padding-left:.38em; animation:espacia 1.6s .15s var(--suave) both; }
+  @keyframes espacia { from { opacity:0; letter-spacing:.8em; } to { opacity:1; letter-spacing:.38em; } }
+  .lema { position:relative; z-index:1; margin-top:6px; font-size:11.5px; letter-spacing:.34em; text-transform:uppercase; color:var(--apagado); padding-left:.34em; animation:aparece 1s .55s var(--suave) both; }
+  .pieMarca { position:absolute; z-index:1; bottom:28px; left:0; right:0; text-align:center; font-size:12.5px; color:var(--apagado); letter-spacing:.04em; animation:aparece 1s .9s var(--suave) both; }
+  .pieMarca b { font-weight:500; color:var(--oro); }
 
-  /* chat */
-  #app { height:100%; display:grid; grid-template-columns:260px 1fr; }
-  aside { background:var(--granate); color:#fff; display:flex; flex-direction:column; padding:16px; overflow:auto; }
-  aside h2 { font-size:12px; letter-spacing:.08em; text-transform:uppercase; opacity:.7; margin:18px 0 6px; }
-  .yo { display:flex; align-items:center; gap:10px; }
-  .avatar { width:36px; height:36px; border-radius:50%; background:var(--oro); color:#3a2a00; display:flex; align-items:center; justify-content:center; font-weight:700; flex:none; }
-  .yo small { display:block; opacity:.75; }
-  .item { display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:8px; cursor:pointer; border:0; background:none; color:#fff; width:100%; text-align:left; }
-  .item:hover { background:rgba(255,255,255,.12); }
-  .item.activo { background:rgba(255,255,255,.22); font-weight:600; }
-  .punto { width:9px; height:9px; border-radius:50%; background:#58d68d; flex:none; }
-  .candado { opacity:.6; font-size:12px; margin-left:auto; }
-  #salir { margin-top:auto; background:rgba(255,255,255,.15); color:#fff; border:0; padding:9px; border-radius:8px; }
-  #salir:hover { background:rgba(255,255,255,.28); }
+  .formPanel { display:flex; align-items:center; justify-content:center; padding:40px; background:var(--fondo); }
+  #formLogin { width:min(380px,100%); animation:aparece .9s .25s var(--suave) both; }
+  #formLogin h1 { font-family:var(--serif); font-weight:600; font-size:44px; line-height:1.05; margin:0 0 8px; color:var(--oro-claro); }
+  #formLogin .sub { margin:0 0 34px; color:var(--apagado); }
+  .campo { position:relative; margin-bottom:22px; }
+  .campo input { width:100%; padding:22px 44px 8px 2px; background:transparent; border:0; border-bottom:1px solid var(--linea-fuerte); border-radius:0; outline:none; color:var(--texto); font-size:16px; }
+  .campo label { position:absolute; left:2px; top:20px; color:var(--apagado); pointer-events:none; transition:all .22s var(--suave); font-size:15px; }
+  .campo input:focus + label, .campo input:not(:placeholder-shown) + label { top:2px; font-size:11.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--oro); }
+  .campo::after { content:""; position:absolute; left:0; right:0; bottom:0; height:1px; background:var(--oro-claro); transform:scaleX(0); transform-origin:left; transition:transform .35s var(--suave); }
+  .campo:focus-within::after { transform:scaleX(1); }
+  .ojo { position:absolute; right:0; bottom:6px; background:none; border:0; color:var(--apagado); padding:6px; border-radius:6px; transition:color .2s; }
+  .ojo:hover { color:var(--oro-claro); }
+  .entrar { position:relative; overflow:hidden; width:100%; margin-top:10px; padding:14px 18px; background:linear-gradient(180deg, #d4c8b1, #bcae93); color:#1d252c; border:0; border-radius:10px; font-weight:600; letter-spacing:.02em; transition:transform .15s, box-shadow .25s, filter .25s; box-shadow:0 8px 24px -10px rgba(200,187,164,.55); }
+  .entrar::before { content:""; position:absolute; inset:0; background:linear-gradient(105deg, transparent 35%, rgba(255,255,255,.55) 50%, transparent 65%); transform:translateX(-120%); }
+  .entrar:hover::before { transform:translateX(120%); transition:transform .8s var(--suave); }
+  .entrar:hover { box-shadow:0 12px 30px -10px rgba(226,214,195,.7); }
+  .entrar:active { transform:scale(.985); }
+  .entrar[disabled] { filter:saturate(.6) brightness(.9); cursor:progress; }
+  .entrar .rueda { display:none; width:16px; height:16px; border:2px solid rgba(29,37,44,.35); border-top-color:#1d252c; border-radius:50%; margin-left:10px; vertical-align:-3px; animation:gira .7s linear infinite; }
+  .entrar[disabled] .rueda { display:inline-block; }
+  @keyframes gira { to { transform:rotate(360deg); } }
+  #error { min-height:22px; margin-top:16px; color:var(--mal); font-size:14px; }
+  #formLogin.sacude { animation:sacude .42s; }
+  @keyframes sacude { 20%,60% { transform:translateX(-7px); } 40%,80% { transform:translateX(7px); } }
+  .notaLogin { margin-top:26px; padding-top:18px; border-top:1px solid var(--linea); color:var(--apagado); font-size:12.5px; }
 
-  main { display:flex; flex-direction:column; min-width:0; height:100%; }
-  header { padding:14px 20px; background:#fff; border-bottom:1px solid var(--borde); display:flex; align-items:center; justify-content:space-between; }
-  header h3 { margin:0; font-size:17px; }
-  #estado { font-size:12px; color:var(--gris); display:flex; align-items:center; gap:6px; }
-  #estado i { width:8px; height:8px; border-radius:50%; background:#58d68d; display:inline-block; }
-  #estado.mal i { background:#e74c3c; }
-  #mensajes { flex:1; overflow:auto; padding:18px 20px; display:flex; flex-direction:column; gap:10px; }
-  .vacio { margin:auto; color:var(--gris); }
-  .msg { max-width:70%; align-self:flex-start; }
-  .msg .cuerpo { background:#fff; border:1px solid var(--borde); padding:9px 13px; border-radius:4px 14px 14px 14px; white-space:pre-wrap; word-wrap:break-word; }
-  .msg .meta { font-size:12px; color:var(--gris); margin:0 4px 3px; }
-  .msg.mio { align-self:flex-end; }
-  .msg.mio .meta { text-align:right; }
-  .msg.mio .cuerpo { background:var(--granate); color:#fff; border-color:var(--granate); border-radius:14px 4px 14px 14px; }
-  .msg .borrar { background:none; border:0; color:var(--gris); font-size:12px; margin-left:8px; padding:0; visibility:hidden; }
-  .msg:hover .borrar { visibility:visible; }
-  .msg .borrar:hover { color:#b00020; }
-  form#envio { display:flex; gap:10px; padding:14px 20px; background:#fff; border-top:1px solid var(--borde); }
-  form#envio input { flex:1; }
-  form#envio button { padding:0 22px; background:var(--oro); border:0; border-radius:8px; font-weight:700; color:#3a2a00; }
-  #aviso { padding:6px 20px; font-size:13px; color:#b00020; background:#fdecea; }
-  @media (max-width:700px) { #app { grid-template-columns:1fr; grid-template-rows:auto 1fr; } aside { max-height:38vh; } }
+  /* ───────────── aplicación ───────────── */
+  #app { position:fixed; inset:0; display:grid; grid-template-columns:292px 1fr; animation:aparece .6s var(--suave) both; }
+  aside { position:relative; z-index:20; display:flex; flex-direction:column; min-height:0; background:var(--panel); border-right:1px solid var(--linea); padding:20px 14px 16px; }
+  .logoLado { display:flex; align-items:center; gap:12px; padding:2px 8px 18px; border-bottom:1px solid var(--linea); }
+  .logoLado .mini { position:relative; width:42px; height:41px; flex:none; transition:transform .5s var(--suave); }
+  .logoLado:hover .mini { transform:rotate(-4deg) scale(1.06); }
+  .logoLado .mini img { width:100%; height:100%; display:block; }
+  .logoLado .tt { font-family:var(--serif); font-weight:600; font-size:25px; letter-spacing:.2em; color:var(--oro-claro); line-height:1; }
+  .logoLado .ss { font-size:9.5px; letter-spacing:.26em; text-transform:uppercase; color:var(--apagado); margin-top:5px; }
+  .yo { display:flex; align-items:center; gap:12px; margin:16px 6px 6px; padding:12px; border:1px solid var(--linea); border-radius:12px; background:linear-gradient(180deg, rgba(255,255,255,.025), transparent); }
+  .yo strong { display:block; font-weight:500; line-height:1.2; }
+  .rol { display:inline-block; margin-top:3px; font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--oro); }
+  .avatar { width:38px; height:38px; border-radius:50%; flex:none; display:flex; align-items:center; justify-content:center; font-weight:600; font-size:15px; position:relative; }
+  .avatar.t0 { background:#c8bba4; color:#2b2316; } .avatar.t1 { background:#8fb7a3; color:#10261c; } .avatar.t2 { background:#8da6bf; color:#101f2e; }
+  .avatar.t3 { background:#c99a8b; color:#2e1610; } .avatar.t4 { background:#a99bc0; color:#1c1530; }
+  .avatar.yoAv { box-shadow:0 0 0 2px var(--panel), 0 0 0 3.5px var(--oro-hondo); }
+  .navegacion { flex:1; min-height:0; overflow:auto; margin-top:8px; padding:0 2px; }
+  .seccion { display:flex; align-items:center; justify-content:space-between; margin:18px 10px 6px; font-size:10.5px; letter-spacing:.2em; text-transform:uppercase; color:var(--apagado); }
+  .seccion span.n { letter-spacing:0; font-size:11px; color:var(--oro-hondo); background:rgba(200,187,164,.1); border-radius:999px; padding:1px 8px; }
+  .item { position:relative; display:flex; align-items:center; gap:10px; width:100%; text-align:left; padding:9px 12px; margin:1px 0; border:0; border-radius:9px; background:none; color:#cfd3d4; transition:background .2s, color .2s, transform .25s var(--suave); }
+  .item::before { content:""; position:absolute; left:0; top:22%; bottom:22%; width:3px; border-radius:3px; background:var(--oro); transform:scaleY(0); transition:transform .3s var(--suave); }
+  .item:hover { background:rgba(200,187,164,.08); color:#fff; transform:translateX(3px); }
+  .item.activo { background:rgba(200,187,164,.13); color:var(--oro-claro); font-weight:500; }
+  .item.activo::before { transform:scaleY(1); }
+  .item .hash { color:var(--oro-hondo); font-family:var(--serif); font-size:20px; line-height:1; width:14px; text-align:center; }
+  .item .unirse { margin-left:auto; font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--oro); border:1px solid var(--linea-fuerte); border-radius:999px; padding:1px 9px; }
+  .punto { width:8px; height:8px; border-radius:50%; background:var(--ok); flex:none; position:relative; }
+  .punto::after { content:""; position:absolute; inset:-4px; border-radius:50%; border:1px solid var(--ok); opacity:0; animation:pulso 2.4s ease-out infinite; }
+  @keyframes pulso { 0% { transform:scale(.5); opacity:.8; } 100% { transform:scale(1.5); opacity:0; } }
+  .nadie { margin:6px 12px; font-size:13px; color:var(--apagado); font-style:italic; font-family:var(--serif); font-size:16px; }
+  .entra { animation:subeItem .5s var(--suave) both; animation-delay:calc(var(--i, 0) * 45ms); }
+  @keyframes subeItem { from { opacity:0; transform:translateX(-10px); } to { opacity:1; transform:none; } }
+  #salir { display:flex; align-items:center; justify-content:center; gap:8px; margin-top:12px; padding:10px; border:1px solid var(--linea-fuerte); border-radius:10px; background:none; color:var(--apagado); transition:all .25s; }
+  #salir:hover { color:var(--oro-claro); border-color:var(--oro-hondo); background:rgba(200,187,164,.07); }
+
+  main { display:flex; flex-direction:column; min-width:0; min-height:0; background:radial-gradient(90% 60% at 80% 0%, #243039 0%, var(--fondo) 62%); }
+  header { display:flex; align-items:center; gap:14px; padding:16px 28px; border-bottom:1px solid var(--linea); background:rgba(27,36,44,.7); backdrop-filter:blur(8px); }
+  #menu { display:none; background:none; border:1px solid var(--linea-fuerte); border-radius:8px; padding:7px; color:var(--oro); }
+  .titulos { flex:1; min-width:0; }
+  header h3 { margin:0; font-family:var(--serif); font-weight:600; font-size:28px; line-height:1.1; color:var(--oro-claro); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  header h3.cambia { animation:cambia .45s var(--suave); }
+  @keyframes cambia { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+  #subtitulo { font-size:12.5px; color:var(--apagado); margin-top:2px; }
+  #estado { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--apagado); border:1px solid var(--linea); border-radius:999px; padding:5px 13px 5px 11px; transition:all .3s; }
+  #estado i { width:8px; height:8px; border-radius:50%; background:var(--ok); box-shadow:0 0 0 0 rgba(134,185,157,.6); animation:late 2.4s infinite; }
+  #estado.mal { color:var(--mal); border-color:rgba(222,143,126,.4); }
+  #estado.mal i { background:var(--mal); animation:none; }
+  @keyframes late { 0% { box-shadow:0 0 0 0 rgba(134,185,157,.55); } 70% { box-shadow:0 0 0 8px rgba(134,185,157,0); } 100% { box-shadow:0 0 0 0 rgba(134,185,157,0); } }
+
+  .zonaMensajes { position:relative; flex:1; min-height:0; }
+  #mensajes { height:100%; overflow:auto; padding:22px 28px 14px; display:flex; flex-direction:column; scroll-behavior:smooth; }
+  #mensajes.sinSuave { scroll-behavior:auto; }
+  .dia { align-self:center; margin:16px 0 12px; font-size:11px; letter-spacing:.18em; text-transform:uppercase; color:var(--apagado); display:flex; align-items:center; gap:14px; width:100%; }
+  .dia::before, .dia::after { content:""; flex:1; height:1px; background:var(--linea); }
+  .fila { display:flex; align-items:flex-end; gap:10px; margin-top:10px; max-width:100%; }
+  .fila.seguido { margin-top:3px; }
+  .fila.mio { flex-direction:row-reverse; }
+  .fila .avatar { width:32px; height:32px; font-size:13px; }
+  .fila.seguido .avatar { visibility:hidden; }
+  .bloque { max-width:min(68%, 620px); display:flex; flex-direction:column; }
+  .fila.mio .bloque { align-items:flex-end; }
+  .meta { font-size:12px; color:var(--apagado); margin:0 6px 4px; }
+  .meta b { font-weight:500; color:var(--oro); }
+  .globo { position:relative; padding:10px 15px; border-radius:16px; white-space:pre-wrap; overflow-wrap:anywhere; background:var(--panel2); border:1px solid var(--linea); border-bottom-left-radius:5px; }
+  .fila.mio .globo { background:linear-gradient(180deg, #d3c7b0, #bcae93); color:#1d252c; border-color:transparent; border-radius:16px; border-bottom-right-radius:5px; box-shadow:0 8px 20px -12px rgba(200,187,164,.6); }
+  .fila.seguido:not(.mio) .globo { border-top-left-radius:5px; } .fila.seguido.mio .globo { border-top-right-radius:5px; }
+  .borrar { align-self:center; opacity:0; background:none; border:0; color:var(--apagado); padding:6px; border-radius:8px; transition:opacity .2s, color .2s, background .2s; }
+  .fila:hover .borrar, .borrar:focus-visible { opacity:1; }
+  .borrar:hover { color:var(--mal); background:rgba(222,143,126,.1); }
+  .fila.nueva { animation:llega .5s var(--suave) both; animation-delay:var(--d, 0ms); }
+  .fila.nueva.mio { --desde:18px; } .fila:not(.mio).nueva { --desde:-18px; }
+  @keyframes llega { from { opacity:0; transform:translate(var(--desde,0), 10px) scale(.97); } to { opacity:1; transform:none; } }
+  .fila.borrando { animation:desvanece .28s ease-in forwards; }
+  @keyframes desvanece { to { opacity:0; transform:scale(.94) translateY(-4px); height:0; margin:0; } }
+
+  .vacio { margin:auto; text-align:center; color:var(--apagado); animation:aparece .8s var(--suave) both; }
+  .vacio img { width:92px; opacity:.28; display:block; margin:0 auto 14px; filter:grayscale(.2); }
+  .vacio p { margin:0; font-family:var(--serif); font-style:italic; font-size:21px; }
+  #nuevos { position:absolute; left:50%; bottom:14px; transform:translate(-50%, 16px); opacity:0; pointer-events:none; display:flex; align-items:center; gap:8px; background:var(--panel3); color:var(--oro-claro); border:1px solid var(--linea-fuerte); border-radius:999px; padding:8px 16px; box-shadow:0 12px 30px -10px rgba(0,0,0,.6); transition:all .35s var(--suave); }
+  #nuevos.ver { opacity:1; transform:translate(-50%,0); pointer-events:auto; }
+  #nuevos:hover { background:#3a4a5b; }
+
+  form#envio { display:flex; align-items:center; gap:12px; padding:16px 28px 22px; }
+  .caja { position:relative; flex:1; }
+  #texto { width:100%; padding:14px 64px 14px 20px; background:var(--panel); border:1px solid var(--linea-fuerte); border-radius:14px; outline:none; transition:border-color .25s, box-shadow .25s; }
+  #texto::placeholder { color:var(--apagado); }
+  #texto:focus { border-color:var(--oro-hondo); box-shadow:0 0 0 4px rgba(200,187,164,.09); }
+  #cuenta { position:absolute; right:16px; top:50%; transform:translateY(-50%); font-size:11.5px; color:var(--apagado); opacity:0; transition:opacity .25s; font-variant-numeric:tabular-nums; }
+  #cuenta.ver { opacity:1; } #cuenta.alto { color:var(--mal); }
+  #enviar { width:50px; height:50px; flex:none; border:0; border-radius:14px; background:linear-gradient(180deg, #d4c8b1, #bcae93); color:#1d252c; display:flex; align-items:center; justify-content:center; transition:transform .2s var(--suave), opacity .25s, box-shadow .25s; box-shadow:0 8px 22px -10px rgba(200,187,164,.7); }
+  #enviar .ico { width:21px; height:21px; transition:transform .3s var(--suave); }
+  #enviar:hover:not(:disabled) .ico { transform:translate(2px,-2px) rotate(8deg); }
+  #enviar:active:not(:disabled) { transform:scale(.93); }
+  #enviar:disabled { opacity:.35; box-shadow:none; cursor:default; }
+  #enviar.vuela .ico { animation:vuela .5s var(--suave); }
+  @keyframes vuela { 0% { transform:none; } 50% { transform:translate(14px,-14px) scale(.7); opacity:0; } 51% { transform:translate(-14px,14px); } 100% { transform:none; opacity:1; } }
+
+  #avisos { position:fixed; right:22px; bottom:22px; z-index:90; display:flex; flex-direction:column; gap:10px; align-items:flex-end; }
+  .aviso { max-width:340px; padding:12px 16px; border-radius:12px; background:var(--panel3); border:1px solid var(--linea-fuerte); border-left:3px solid var(--mal); box-shadow:0 18px 40px -16px rgba(0,0,0,.7); font-size:14px; animation:entraAviso .45s var(--suave) both; }
+  .aviso.ok { border-left-color:var(--ok); }
+  .aviso.saliendo { animation:saleAviso .3s ease-in forwards; }
+  @keyframes entraAviso { from { opacity:0; transform:translateX(30px); } to { opacity:1; transform:none; } }
+  @keyframes saleAviso { to { opacity:0; transform:translateX(30px); } }
+  #velo { display:none; }
+
+  @media (max-width:860px) {
+    #login { grid-template-columns:1fr; grid-template-rows:auto 1fr; overflow:auto; }
+    .marcaPanel { padding:34px 20px 30px; border-right:0; border-bottom:1px solid var(--linea); } .marca { width:120px; } .nombreMarca { margin-top:16px; font-size:30px; } .pieMarca { display:none; }
+    #app { grid-template-columns:1fr; }
+    aside { position:fixed; top:0; bottom:0; left:0; width:300px; max-width:86vw; transform:translateX(-102%); transition:transform .4s var(--suave); box-shadow:20px 0 50px -20px rgba(0,0,0,.7); }
+    #app.lateral aside { transform:none; }
+    #velo { display:block; position:fixed; inset:0; z-index:15; background:rgba(8,12,16,.55); opacity:0; pointer-events:none; transition:opacity .35s; }
+    #app.lateral #velo { opacity:1; pointer-events:auto; }
+    #menu { display:inline-flex; } header { padding:12px 16px; } #mensajes { padding:16px; } form#envio { padding:12px 16px 16px; } .bloque { max-width:82%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important; scroll-behavior:auto !important; }
+  }
 </style>
 </head>
 <body>
 
 <section id="login">
-  <form class="tarjeta" id="formLogin" autocomplete="off">
-    <h1>Chat empresarial</h1>
-    <p>Inicia sesión con tu cuenta del chat.</p>
-    <label for="usuario">Usuario</label>
-    <input type="text" id="usuario" autocapitalize="none" required>
-    <label for="clave">Contraseña</label>
-    <input type="password" id="clave" required>
-    <button class="primario" type="submit">Entrar</button>
-    <div id="error" role="alert"></div>
-  </form>
+  <div class="marcaPanel" id="marcaPanel">
+    <div class="lineasFinas"></div>
+    <div class="marca" id="marca"><img src="/assets/caj-mark.png" alt="Monograma CAJ"></div>
+    <div class="nombreMarca">C·A·J</div>
+    <div class="lema">Systems &amp; Consulting</div>
+    <div class="pieMarca"><b>Chat empresarial</b> · Proyecto Integrador · Grupo 5 · UIDE</div>
+  </div>
+  <div class="formPanel">
+    <form id="formLogin" autocomplete="off">
+      <h1>Bienvenido</h1>
+      <p class="sub">Inicia sesión con tu cuenta del chat.</p>
+      <div class="campo">
+        <input type="text" id="usuario" placeholder=" " autocapitalize="none" spellcheck="false" required>
+        <label for="usuario">Usuario</label>
+      </div>
+      <div class="campo">
+        <input type="password" id="clave" placeholder=" " required>
+        <label for="clave">Contraseña</label>
+        <button type="button" class="ojo" id="ojo" aria-label="Mostrar contraseña" title="Mostrar u ocultar"></button>
+      </div>
+      <button class="entrar" id="btnEntrar" type="submit"><span>Entrar</span><i class="rueda"></i></button>
+      <div id="error" role="alert"></div>
+      <div class="notaLogin">Las sesiones caducan tras 30 minutos sin actividad.</div>
+    </form>
+  </div>
 </section>
 
 <div id="app" class="oculto">
+  <div id="velo"></div>
   <aside>
-    <div class="yo"><div class="avatar" id="avatar"></div><div><strong id="miNombre"></strong><small id="miRol"></small></div></div>
-    <h2>Salas</h2>
-    <div id="listaSalas"></div>
-    <h2>Conectados ahora</h2>
-    <div id="listaUsuarios"></div>
-    <button id="salir">Cerrar sesión</button>
+    <div class="logoLado">
+      <div class="mini"><img src="/assets/caj-mark.png" alt=""></div>
+      <div><div class="tt">CAJ</div><div class="ss">Systems &amp; Consulting</div></div>
+    </div>
+    <div class="yo"><div class="avatar yoAv" id="avatar"></div><div><strong id="miNombre"></strong><span class="rol" id="miRol"></span></div></div>
+    <div class="navegacion">
+      <div class="seccion"><span>Salas</span><span class="n" id="nSalas">0</span></div>
+      <div id="listaSalas"></div>
+      <div class="seccion"><span>Conectados ahora</span><span class="n" id="nUsuarios">0</span></div>
+      <div id="listaUsuarios"></div>
+    </div>
+    <button id="salir"><span class="ico" data-i="salir"></span><span>Cerrar sesión</span></button>
   </aside>
   <main>
-    <header><h3 id="titulo"></h3><div id="estado"><i></i><span>conectado</span></div></header>
-    <div id="aviso" class="oculto"></div>
-    <div id="mensajes"></div>
+    <header>
+      <button id="menu" aria-label="Abrir menú"></button>
+      <div class="titulos"><h3 id="titulo">Elige una sala</h3><div id="subtitulo"></div></div>
+      <div id="estado"><i></i><span>en línea</span></div>
+    </header>
+    <div class="zonaMensajes">
+      <div id="mensajes"></div>
+      <button id="nuevos" type="button"><span class="ico" data-i="abajo"></span><span>Mensajes nuevos</span></button>
+    </div>
     <form id="envio" autocomplete="off">
-      <input type="text" id="texto" placeholder="Escribe un mensaje" maxlength="1000">
-      <button type="submit">Enviar</button>
+      <div class="caja">
+        <input type="text" id="texto" placeholder="Escribe un mensaje" maxlength="1000" aria-label="Mensaje">
+        <span id="cuenta"></span>
+      </div>
+      <button type="submit" id="enviar" aria-label="Enviar" disabled><span class="ico" data-i="enviar"></span></button>
     </form>
   </main>
 </div>
+<div id="avisos" aria-live="polite"></div>
 
 <script>
 "use strict";
@@ -104,8 +284,26 @@ let token = null, yo = null, rol = null;
 let actual = null;            // {tipo:"sala"|"directo", nombre:"general"}
 let ultimaFirma = "";
 let temporizador = null;
+let idsVistos = new Set();    // mensajes ya dibujados en la conversación abierta (para animar solo los nuevos)
+let primeraCarga = true;
+let primeraBarra = true;
 
 const $ = (id) => document.getElementById(id);
+
+/* ---------- iconos (SVG fijos, sin datos de nadie) ---------- */
+const ICONOS = {
+  enviar: '<svg viewBox="0 0 24 24"><path d="M21 3 10 14"/><path d="M21 3l-7 18-4-7-7-4z"/></svg>',
+  ojo: '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  ojoCerrado: '<svg viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.9 9.9 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1"/><path d="M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 4.3-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
+  basura: '<svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></svg>',
+  menu: '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+  abajo: '<svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m6 13 6 6 6-6"/></svg>',
+  salir: '<svg viewBox="0 0 24 24"><path d="M9 4H5v16h4"/><path d="M16 8l4 4-4 4"/><path d="M20 12H9"/></svg>'
+};
+function icono(nombre) { const s = document.createElement("span"); s.className = "ico"; s.innerHTML = ICONOS[nombre]; return s; }
+document.querySelectorAll("[data-i]").forEach((el) => { el.innerHTML = ICONOS[el.dataset.i]; });
+$("ojo").innerHTML = ICONOS.ojo;
+$("menu").appendChild(icono("menu"));
 
 async function api(metodo, ruta, cuerpo) {
   const opciones = { method: metodo, headers: {} };
@@ -122,16 +320,45 @@ async function api(metodo, ruta, cuerpo) {
   return datos;
 }
 
+/* ---------- avisos flotantes ---------- */
+function avisar(texto, tipo) {
+  if (!texto) return;
+  const a = document.createElement("div"); a.className = "aviso" + (tipo === "ok" ? " ok" : ""); a.textContent = texto;
+  $("avisos").appendChild(a);
+  setTimeout(() => { a.classList.add("saliendo"); setTimeout(() => a.remove(), 320); }, 3800);
+}
+
+/* ---------- pantalla de inicio: brillo que sigue al cursor ---------- */
+$("marcaPanel").addEventListener("mousemove", (ev) => {
+  const r = ev.currentTarget.getBoundingClientRect();
+  const x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;
+  ev.currentTarget.style.setProperty("--mx", (x * 100) + "%"); ev.currentTarget.style.setProperty("--my", (y * 100) + "%");
+  $("marca").style.transform = "translate(" + ((x - .5) * 14) + "px," + ((y - .5) * 10) + "px)";
+});
+$("ojo").addEventListener("click", () => {
+  const visible = $("clave").type === "text";
+  $("clave").type = visible ? "password" : "text";
+  $("ojo").innerHTML = visible ? ICONOS.ojo : ICONOS.ojoCerrado;
+  $("ojo").setAttribute("aria-label", visible ? "Mostrar contraseña" : "Ocultar contraseña");
+});
+
 /* ---------- inicio y cierre de sesión ---------- */
+function falloLogin(texto) {
+  $("error").textContent = texto;
+  const f = $("formLogin"); f.classList.remove("sacude"); void f.offsetWidth; f.classList.add("sacude");
+}
+
 $("formLogin").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   $("error").textContent = "";
+  $("btnEntrar").disabled = true;
   try {
     const d = await api("POST", "/login", { username: $("usuario").value.trim(), password: $("clave").value });
     token = d.token; yo = d.username; rol = d.role;
-    $("clave").value = "";
-    entrar();
-  } catch (e) { $("error").textContent = e.message; }
+    $("clave").value = ""; $("clave").type = "password"; $("ojo").innerHTML = ICONOS.ojo;
+    await entrar();
+  } catch (e) { falloLogin(e.message); }
+  $("btnEntrar").disabled = false;
 });
 
 $("salir").addEventListener("click", async () => {
@@ -141,16 +368,23 @@ $("salir").addEventListener("click", async () => {
 
 function cerrarLocal(mensaje) {
   clearInterval(temporizador); temporizador = null;
-  token = null; yo = null; rol = null; actual = null; ultimaFirma = "";
-  $("app").classList.add("oculto"); $("login").classList.remove("oculto");
-  $("error").textContent = mensaje || "";
+  token = null; yo = null; rol = null; actual = null; ultimaFirma = ""; idsVistos = new Set(); primeraBarra = true;
+  $("app").classList.add("oculto"); $("app").classList.remove("lateral");
+  $("login").classList.remove("oculto"); $("login").classList.remove("saliendo");
+  $("login").style.animation = "none"; void $("login").offsetWidth; $("login").style.animation = "";
+  $("mensajes").replaceChildren(); $("titulo").textContent = "Elige una sala"; $("subtitulo").textContent = "";
+  document.title = "Chat empresarial · CAJ Systems & Consulting";
+  if (mensaje) falloLogin(mensaje); else $("error").textContent = "";
 }
 
 async function entrar() {
-  $("login").classList.add("oculto"); $("app").classList.remove("oculto");
+  $("login").classList.add("saliendo");
+  await new Promise((ok) => setTimeout(ok, 380));
+  $("login").classList.add("oculto");
+  $("app").classList.remove("oculto");
   $("miNombre").textContent = yo;
   $("miRol").textContent = rol === "admin" ? "Administrador" : "Usuario";
-  $("avatar").textContent = yo.charAt(0).toUpperCase();
+  pintarAvatar($("avatar"), yo);
   await refrescarLaterales();
   const salas = await api("GET", "/rooms");
   const primera = salas.rooms.find((s) => s.member);
@@ -159,6 +393,11 @@ async function entrar() {
 }
 
 /* ---------- barra lateral ---------- */
+function tonoDe(nombre) { let h = 0; for (const c of nombre) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 5; }
+function pintarAvatar(el, nombre) {
+  el.className = el.className.replace(/\bt\d\b/g, "").trim() + " t" + tonoDe(nombre);
+  el.textContent = nombre.charAt(0).toUpperCase();
+}
 async function refrescarLaterales() {
   try {
     const [salas, quien] = await Promise.all([api("GET", "/rooms"), api("GET", "/who")]);
@@ -168,36 +407,39 @@ async function refrescarLaterales() {
   } catch (e) { mostrarEstado(false); }
 }
 
-function boton(texto, extra, activo, alClick, punto) {
+function boton(texto, activo, alClick, opciones) {
   const b = document.createElement("button");
-  b.className = "item" + (activo ? " activo" : "");
-  if (punto) { const p = document.createElement("span"); p.className = "punto"; b.appendChild(p); }
+  b.className = "item" + (activo ? " activo" : "") + (opciones.animar ? " entra" : "");
+  if (opciones.animar) b.style.setProperty("--i", opciones.i);
+  if (opciones.hash) { const h = document.createElement("span"); h.className = "hash"; h.textContent = "#"; b.appendChild(h); }
+  if (opciones.punto) { const p = document.createElement("span"); p.className = "punto"; b.appendChild(p); }
   const t = document.createElement("span"); t.textContent = texto; b.appendChild(t);
-  if (extra) { const x = document.createElement("span"); x.className = "candado"; x.textContent = extra; b.appendChild(x); }
-  b.addEventListener("click", alClick);
+  if (opciones.extra) { const x = document.createElement("span"); x.className = "unirse"; x.textContent = opciones.extra; b.appendChild(x); }
+  b.addEventListener("click", () => { alClick(); $("app").classList.remove("lateral"); });
   return b;
 }
 
 function pintarSalas(salas) {
-  const c = $("listaSalas"); c.replaceChildren();
-  salas.forEach((s) => {
+  const c = $("listaSalas"); c.replaceChildren(); $("nSalas").textContent = salas.length;
+  salas.forEach((s, i) => {
     const activo = actual && actual.tipo === "sala" && actual.nombre === s.name;
-    c.appendChild(boton("# " + s.name, s.member ? "" : "unirse", activo, () => elegirSala(s)));
+    c.appendChild(boton(s.name, activo, () => elegirSala(s), { hash: true, extra: s.member ? "" : "unirse", animar: primeraBarra, i }));
   });
 }
 
 function pintarUsuarios(usuarios) {
-  const c = $("listaUsuarios"); c.replaceChildren();
-  if (!usuarios.length) { const v = document.createElement("div"); v.style.opacity = ".7"; v.style.fontSize = "13px"; v.textContent = "Nadie más conectado"; c.appendChild(v); return; }
-  usuarios.forEach((u) => {
+  const c = $("listaUsuarios"); c.replaceChildren(); $("nUsuarios").textContent = usuarios.length;
+  if (!usuarios.length) { const v = document.createElement("div"); v.className = "nadie"; v.textContent = "Nadie más conectado"; c.appendChild(v); primeraBarra = false; return; }
+  usuarios.forEach((u, i) => {
     const activo = actual && actual.tipo === "directo" && actual.nombre === u;
-    c.appendChild(boton(u, "", activo, () => abrir({ tipo: "directo", nombre: u }), true));
+    c.appendChild(boton(u, activo, () => abrir({ tipo: "directo", nombre: u }), { punto: true, animar: primeraBarra, i: i + 4 }));
   });
+  primeraBarra = false;
 }
 
 async function elegirSala(s) {
   if (!s.member) {
-    try { await api("POST", "/rooms/" + encodeURIComponent(s.name) + "/join"); } catch (e) { avisar(e.message); return; }
+    try { await api("POST", "/rooms/" + encodeURIComponent(s.name) + "/join"); avisar("Te uniste a #" + s.name, "ok"); } catch (e) { avisar(e.message); return; }
   }
   abrir({ tipo: "sala", nombre: s.name });
 }
@@ -209,10 +451,13 @@ function rutaMensajes() {
 }
 
 function abrir(conv) {
-  actual = conv; ultimaFirma = "";
-  $("titulo").textContent = conv.tipo === "sala" ? "# " + conv.nombre : "Mensaje directo con " + conv.nombre;
-  $("mensajes").replaceChildren();
-  avisar("");
+  actual = conv; ultimaFirma = ""; idsVistos = new Set(); primeraCarga = true;
+  const t = $("titulo");
+  t.textContent = conv.tipo === "sala" ? "# " + conv.nombre : conv.nombre;
+  $("subtitulo").textContent = conv.tipo === "sala" ? "Sala" : "Mensaje directo";
+  t.classList.remove("cambia"); void t.offsetWidth; t.classList.add("cambia");
+  document.title = (conv.tipo === "sala" ? "#" + conv.nombre : conv.nombre) + " · Chat empresarial";
+  $("mensajes").replaceChildren(); ocultarNuevos();
   $("texto").focus();
   cargarMensajes(true);
   refrescarLaterales();
@@ -232,42 +477,111 @@ async function cargarMensajes(forzar) {
   } catch (e) { if (e.status !== 401) mostrarEstado(false); }
 }
 
+function claveDia(f) { return f.getFullYear() + "-" + f.getMonth() + "-" + f.getDate(); }
+function etiquetaDia(f) {
+  const hoy = new Date(), ayer = new Date(Date.now() - 864e5);
+  if (claveDia(f) === claveDia(hoy)) return "Hoy";
+  if (claveDia(f) === claveDia(ayer)) return "Ayer";
+  return f.toLocaleDateString("es-EC", { weekday: "long", day: "numeric", month: "long" });
+}
+
 function pintarMensajes(lista) {
   const c = $("mensajes");
-  const alFinal = c.scrollHeight - c.scrollTop - c.clientHeight < 80 || c.childElementCount === 0;
+  const alFinal = c.scrollHeight - c.scrollTop - c.clientHeight < 90 || c.childElementCount === 0;
+  const previos = idsVistos;
+  const llegaron = lista.filter((m) => !previos.has(m.id));
   c.replaceChildren();
-  if (!lista.length) { const v = document.createElement("div"); v.className = "vacio"; v.textContent = "Aún no hay mensajes. Escribe el primero."; c.appendChild(v); return; }
-  lista.forEach((m) => {
-    const mio = m.from === yo;
-    const caja = document.createElement("div"); caja.className = "msg" + (mio ? " mio" : "");
-    const meta = document.createElement("div"); meta.className = "meta";
-    const hora = new Date(m.sent_at).toLocaleTimeString("es-EC", { hour: "2-digit", minute: "2-digit" });
-    meta.textContent = (mio ? "Tú" : m.from) + " · " + hora + (m.edited ? " · editado" : "");
-    if (mio || rol === "admin") {
-      const b = document.createElement("button"); b.className = "borrar"; b.textContent = "borrar"; b.title = "Borrar mensaje";
-      b.addEventListener("click", () => borrar(m.id));
-      meta.appendChild(b);
+  if (!lista.length) {
+    const v = document.createElement("div"); v.className = "vacio";
+    const im = document.createElement("img"); im.src = "/assets/caj-mark.png"; im.alt = "";
+    const p = document.createElement("p"); p.textContent = "Aún no hay mensajes. Escribe el primero.";
+    v.append(im, p); c.appendChild(v); idsVistos = new Set(); primeraCarga = false;
+    $("subtitulo").textContent = actual.tipo === "sala" ? "Sala · vacía" : "Mensaje directo";
+    return;
+  }
+  let diaPrevio = "", anterior = null;
+  const desde = Math.max(0, lista.length - 14);
+  lista.forEach((m, i) => {
+    const f = new Date(m.sent_at), dia = claveDia(f);
+    if (dia !== diaPrevio) {
+      const sep = document.createElement("div"); sep.className = "dia"; sep.textContent = etiquetaDia(f); c.appendChild(sep);
+      diaPrevio = dia; anterior = null;
     }
-    const cuerpo = document.createElement("div"); cuerpo.className = "cuerpo"; cuerpo.textContent = m.text;   // textContent: nunca se interpreta HTML
-    caja.append(meta, cuerpo); c.appendChild(caja);
+    const mio = m.from === yo;
+    const seguido = anterior && anterior.from === m.from && (f - new Date(anterior.sent_at)) < 5 * 60 * 1000;
+    const fila = document.createElement("div");
+    fila.className = "fila" + (mio ? " mio" : "") + (seguido ? " seguido" : "");
+    if (primeraCarga ? true : !previos.has(m.id)) {
+      fila.classList.add("nueva");
+      if (primeraCarga) fila.style.setProperty("--d", Math.max(0, i - desde) * 40 + "ms");
+    }
+    if (!mio) { const av = document.createElement("div"); av.className = "avatar"; pintarAvatar(av, m.from); fila.appendChild(av); }
+    const bloque = document.createElement("div"); bloque.className = "bloque";
+    const hora = f.toLocaleTimeString("es-EC", { hour: "2-digit", minute: "2-digit" });
+    if (!seguido) {
+      const meta = document.createElement("div"); meta.className = "meta";
+      const quien = document.createElement("b"); quien.textContent = mio ? "Tú" : m.from;
+      meta.append(quien, " · " + hora + (m.edited ? " · editado" : ""));
+      bloque.appendChild(meta);
+    }
+    const globo = document.createElement("div"); globo.className = "globo"; globo.textContent = m.text;   // textContent: nunca se interpreta HTML
+    globo.title = f.toLocaleString("es-EC") + (m.edited ? " (editado)" : "");
+    bloque.appendChild(globo);
+    fila.appendChild(bloque);
+    if (mio || rol === "admin") {
+      const b = document.createElement("button"); b.className = "borrar"; b.type = "button"; b.title = "Borrar mensaje"; b.setAttribute("aria-label", "Borrar mensaje");
+      b.appendChild(icono("basura"));
+      b.addEventListener("click", () => borrar(m.id, fila));
+      fila.appendChild(b);
+    }
+    c.appendChild(fila);
+    anterior = m;
   });
-  if (alFinal) c.scrollTop = c.scrollHeight;
+  idsVistos = new Set(lista.map((m) => m.id));
+  $("subtitulo").textContent = (actual.tipo === "sala" ? "Sala · " : "Mensaje directo · ") + (lista.length >= 100 ? "últimos 100 mensajes" : lista.length + (lista.length === 1 ? " mensaje" : " mensajes"));
+  const deOtros = llegaron.some((m) => m.from !== yo);
+  if (alFinal) { c.classList.add("sinSuave"); c.scrollTop = c.scrollHeight; c.classList.remove("sinSuave"); ocultarNuevos(); }
+  else if (!primeraCarga && deOtros) mostrarNuevos();
+  primeraCarga = false;
 }
+
+function mostrarNuevos() { $("nuevos").classList.add("ver"); }
+function ocultarNuevos() { $("nuevos").classList.remove("ver"); }
+$("nuevos").addEventListener("click", () => { const c = $("mensajes"); c.scrollTop = c.scrollHeight; ocultarNuevos(); });
+$("mensajes").addEventListener("scroll", () => {
+  const c = $("mensajes"); if (c.scrollHeight - c.scrollTop - c.clientHeight < 90) ocultarNuevos();
+});
+
+/* ---------- escribir y enviar ---------- */
+function actualizarCompositor() {
+  const n = $("texto").value.length;
+  $("enviar").disabled = $("texto").value.trim() === "" || !actual;
+  const cuenta = $("cuenta"); cuenta.textContent = n + "/1000";
+  cuenta.classList.toggle("ver", n >= 800); cuenta.classList.toggle("alto", n >= 950);
+}
+$("texto").addEventListener("input", actualizarCompositor);
 
 $("envio").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const texto = $("texto").value.trim();
   if (!texto || !actual) return;
+  $("enviar").disabled = true;
   try {
     await api("POST", rutaMensajes(), { text: texto });
-    $("texto").value = ""; avisar("");
+    $("texto").value = ""; actualizarCompositor();
+    const b = $("enviar"); b.classList.remove("vuela"); void b.offsetWidth; b.classList.add("vuela");
     ultimaFirma = ""; await cargarMensajes(true);
-    $("mensajes").scrollTop = $("mensajes").scrollHeight;
-  } catch (e) { avisar(e.message); }
+    const m = $("mensajes"); m.scrollTop = m.scrollHeight; ocultarNuevos();
+  } catch (e) { avisar(e.message); actualizarCompositor(); }
 });
 
-async function borrar(id) {
-  try { await api("DELETE", "/messages/" + id); ultimaFirma = ""; cargarMensajes(true); } catch (e) { avisar(e.message); }
+async function borrar(id, fila) {
+  try {
+    await api("DELETE", "/messages/" + id);
+    if (fila) { fila.classList.add("borrando"); await new Promise((ok) => setTimeout(ok, 260)); }
+    avisar("Mensaje borrado", "ok");
+    ultimaFirma = ""; cargarMensajes(true);
+  } catch (e) { avisar(e.message); }
 }
 
 /* ---------- utilidades ---------- */
@@ -276,11 +590,17 @@ function ciclo() {
   cargarMensajes(false);
   if (++contador % 3 === 0) refrescarLaterales();   // cada ~4,5 s
 }
-function avisar(t) { const a = $("aviso"); a.textContent = t; a.classList.toggle("oculto", !t); }
 function mostrarEstado(ok) {
   const e = $("estado"); e.classList.toggle("mal", !ok);
-  e.lastElementChild.textContent = ok ? "conectado" : "sin conexión con el servidor";
+  e.lastElementChild.textContent = ok ? "en línea" : "sin conexión con el servidor";
 }
+$("menu").addEventListener("click", () => $("app").classList.toggle("lateral"));
+$("velo").addEventListener("click", () => $("app").classList.remove("lateral"));
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "/" && token && document.activeElement !== $("texto")) { ev.preventDefault(); $("texto").focus(); }
+  if (ev.key === "Escape") $("app").classList.remove("lateral");
+});
+$("usuario").focus();
 </script>
 </body>
 </html>
